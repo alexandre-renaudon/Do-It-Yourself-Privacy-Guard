@@ -9,8 +9,10 @@ il suffira juste d'utiliser la commande **make clean**.
 
 ### Changer de branche
 
-Pour pouvoir changer de branche de travail, il faudra utiliser la commande **git checkout nomDeBranche** (dans ce git par exemple, si vous voulez rejoindre la branche **Phase1**,
-il faudra donc faire **git checkout Phase1**).
+Avant de pouvoir changer de branche, il faudra probablement d'abord faire un **git fetch origin** lorsque vous êtes sur
+la branche principale.
+
+Ensuite, pour pouvoir changer de branche de travail, il faudra utiliser la commande **git checkout nomDeBranche** (dans ce git par exemple, si vous voulez rejoindre la branche **Phase1**, il faudra donc faire **git checkout Phase1**).
 
 Une fois ceci fait, le fonctionnement sera comme d'habitude -> git add -> git commit -> git push
 
