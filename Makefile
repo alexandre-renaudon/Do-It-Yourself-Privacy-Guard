@@ -11,7 +11,7 @@ TESTDIR = tests
 
 #Source for phase 1
 
-OBJ_PHASE1 = $(TESTDIR)/testsPhase1.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o
+OBJ_PHASE1 = $(OBJDIR)/testsPhase1.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o
 
 
 phase1 : $(OBJ_PHASE1) | $(BINDIR)
