@@ -3,8 +3,8 @@
 /// \date summer 2019 update 2025
 /// \brief calculs sur les nombres premiers, génération de clefs RSA
 
-#include "../rsa_common_header.h"
-#include "phase1.h"
+#include "rsa_common_header.h"
+#include "../Phase1/phase1.h"
 
 void erreur(char* msg){
   printf("*** %s ***\n",msg);
@@ -200,7 +200,7 @@ void genKeysRabin(rsaKey_t *pubKey,rsaKey_t *privKey,uint64_t max_prime){
   /// \brief génère une paire de "grandes" clefs, adaptées au cryptage RSA par bloc
   /// \param[out] pubKey : clef publique
   /// \param[out] privKey : clef privée
-printf(">>>Max=%llu\n",max_prime);
+printf(">>>Max=%lu\n",max_prime);
   int cpt1,cpt2;
   uint64_t num1 = genereUintRabin(max_prime,&cpt1);
   uint64_t num2 = genereUintRabin(max_prime,&cpt2);
@@ -209,7 +209,7 @@ printf(">>>Max=%llu\n",max_prime);
 
   uint64_t N = num1*num2;
   uint64_t M = (num1-1)*(num2-1); //indicatrice d'Euler
-  fprintf(logfp,"num1 = %llu num2 = %llu cpt1 = %d cpt2 = %d\n",num1,num2,cpt1,cpt2);
+  fprintf(logfp,"num1 = %lu num2 = %lu cpt1 = %d cpt2 = %d\n",num1,num2,cpt1,cpt2);
   uint64_t C = 2;
 
   // recherche d'un nombre premier avec M
@@ -220,8 +220,8 @@ printf(">>>Max=%llu\n",max_prime);
 
   int64_t U,V;
   bezoutRSA(C,M,&U,&V);
-  fprintf(logfp,"Retour de Bézout : U = %llu V = %llu C = %llu M = %llu\n",U,V,C,M);
-  fprintf(logfp,"Calcul : C*U + M*V = %llu, C*U + M*V mod M = %llu\n",C*U + M*V,(C*U + M*V)%M);
+  fprintf(logfp,"Retour de Bézout : U = %lu V = %lu C = %lu M = %lu\n",U,V,C,M);
+  fprintf(logfp,"Calcul : C*U + M*V = %lu, C*U + M*V mod M = %lu\n",C*U + M*V,(C*U + M*V)%M);
 
   assert(2<U && U<M);
 
@@ -235,9 +235,9 @@ void inputKey(uint64_t E,uint64_t N,rsaKey_t *key){
   /// \brief pour debug : permet de saisir une clef
   /// \note ça peut servir... ou pas.
   printf("Entrez l'exposant : ");
-  scanf("%llu",&E);
+  scanf("%lu",&E);
   printf("\nEntrez le modulo : ");
-  scanf("%llu",&N);
+  scanf("%lu",&N);
   key->E = E;
   key->N = N;
 }
@@ -249,7 +249,7 @@ void verifRabin(uint64_t max,int iterations){
     int cpt = 0;
     uint64_t candidatPremier = genereUintRabin(max,&cpt);
     int res = premier(candidatPremier);
-    printf("%llu ",candidatPremier);
+    printf("%lu ",candidatPremier);
     res == 0?printf("non premier\n"):printf("ok\n");
   }
 }
