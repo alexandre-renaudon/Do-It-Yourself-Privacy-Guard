@@ -1,29 +1,32 @@
-#ifndef __PHASE_1_H__
-#define __PHASE_1_H__
+#ifndef PHASE1_H
+#define PHASE1_H
 
 #include "../outils/rsa_common_header.h"
 
-/// \brief prototypage des fonctions de bezout.c
+void afficherCle(rsaKey_t key);
 
-int64_t bezout(uint64_t a,uint64_t b,int64_t *u,int64_t *v);
-int64_t bezoutRSA(uint64_t a,uint64_t b,int64_t *u,int64_t *v);
+void sauverCles(char *nomFichier, rsaKey_t pubKey, rsaKey_t priKey);
+void chargerCles(char *nomFichier, rsaKey_t *pubKey, rsaKey_t *priKey);
 
-/// \brief prototypage des fonctions de rsa_tools.c
+uint64_t chiffrerCaractere(uint8_t caractere, rsaKey_t pubKey);
+uint8_t dechiffrerCaractere(uint64_t caractere, rsaKey_t priKey);
+ /**/
+int64_t bezout(uint64_t a, uint64_t b, int64_t *u, int64_t *v);
+int64_t bezoutRSA(uint64_t a, uint64_t b, int64_t *u, int64_t *v);
 
-void erreur(char* msg);
-uint64_t random_uint(uint64_t min,uint64_t max);
-int premier (uint64_t n);
-int decompose (uint64_t facteur[], uint64_t n);
-uint64_t puissance(uint64_t a, uint64_t e);
-uint64_t puissance_mod_n (uint64_t a, uint64_t e, uint64_t n);
-uint64_t genereUint(uint64_t max,int *cpt);
-int rabin (uint64_t a, uint64_t n);
-int64_t genereUintRabin(uint64_t max,int *cpt);
-uint64_t pgcdFast(uint64_t a,uint64_t b);
-void genKeysRabin(rsaKey_t *pubKey,rsaKey_t *privKey,uint64_t max_prime);
-void inputKey(uint64_t E,uint64_t N,rsaKey_t *key);
-void verifRabin(uint64_t max,int iterations);
+void genKeysRabin(rsaKey_t *pubKey, rsaKey_t *privKey, uint64_t max_prime);
+uint64_t puissance_mod_n(uint64_t a, uint64_t e, uint64_t n);
 
-/// \brief prototypage des fonctions de phase1.c
+void chiffrerTableau(uint8_t *entree, uint64_t *sortie, int taille, rsaKey_t pubKey);
+void dechiffrerTableau(uint64_t *entree, uint8_t *sortie, int taille, rsaKey_t priKey);
 
-#endif // __PHASE_1_H__
+void chiffrerFichier(char *fichierIn, char *fichierOut, rsaKey_t pubKey);
+void dechiffrerFichier(char *fichierIn, char *fichierOut, rsaKey_t priKey);
+
+char *base64_encode(const unsigned char *data, size_t input_length, size_t *output_length);
+unsigned char *base64_decode(const char *data, size_t input_length, size_t *output_length);
+void base64_cleanup(void);
+void fichierVersBase64(char *fichierIn, char *fichierOut);
+void base64VersFichier(char *fichierIn, char *fichierOut);
+
+#endif
