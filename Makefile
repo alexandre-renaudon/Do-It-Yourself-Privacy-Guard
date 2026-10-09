@@ -8,13 +8,29 @@ SRCDIR = src
 OBJDIR = obj
 BINDIR = bin
 TESTDIR = tests
+FILEDIR = fichiers
+LOGDIR = logs
+
+#Debug and Release Mode
+
+ECHO=@
+ifeq ($(VERBOSE),1)
+# VERBOSE : when compiling, echo the executed command line
+	ECHO=
+endif
+
+ifeq ($(DEBUG),yes)
+	CFLAGS += -g
+else 
+	CFLAGS += -O3 -DNDEBUG
+endif
 
 #Source for phase 1
 
-OBJ_PHASE1 = $(OBJDIR)/testsPhase1.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o
+OBJ_PHASE1 = $(OBJDIR)/testsPhase1.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o $(OBJDIR)/other_base64.o $(OBJDIR)/utils.o
 
 
-phase1 : $(OBJ_PHASE1) | $(BINDIR)
+phase1 : $(OBJ_PHASE1) $(BINDIR) $(FILEDIR)
 	$(CC) -o $(BINDIR)/phase1 $(OBJ_PHASE1)
 	
 
@@ -29,7 +45,7 @@ $(OBJDIR)/%.o : $(SRCDIR)/phase1/%.c | $(OBJDIR)
 $(OBJDIR)/%.o : $(TESTDIR)/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS)
 	
-$(OBJDIR) $(BINDIR) :
+$(OBJDIR) $(BINDIR) $(FILEDIR) :
 	@mkdir -p $@
 	
 #Nettoyage
@@ -41,3 +57,5 @@ clean:
 	rmdir $(OBJDIR)
 	rm -f $(BINDIR)/*
 	rmdir $(BINDIR)
+	rm -f $(FILEDIR)/*
+	rmdir $(FILEDIR)

@@ -1,64 +1,41 @@
-#include <stdio.h>
-
-#include "../outils/rsa_common_header.h"
 #include "phase1.h"
+#include "utils.c"
 
-FILE *logfp;
-
-void afficherCle(rsaKey_t key)
+void afficherCle(const rsaKey_t *key)
 {
-    printf("E = %lx\n",key.E);
-    printf("N = %lx\n",key.N);
+    printf("E = %lx\n",key->E);
+    printf("N = %lx\n",key->N);
 }
 
-void sauverCles(char *nomFichier, rsaKey_t pubKey, rsaKey_t priKey)
+void sauverCles(const char *nomFichier,const rsaKey_t *pubKey,const rsaKey_t *priKey)
 {
-    FILE *f = fopen(nomFichier, "w");
-    
-    if (f == NULL)
-    {
-        perror("erreur lors du fopen");
-        exit(1);
-    }
-
-    fprintf(f,"%lx %lx\n%lx %lx",pubKey.E,pubKey.N,priKey.E,priKey.N);
-    fclose(f);
+    FILE *f = openFile(nomFichier, "w");
+    fprintf(f,"%lx %lx\n%lx %lx",pubKey->E,pubKey->N,priKey->E,priKey->N);
+    closeFile(f);
 }
 
-void chargerCles(char * nomFichier, rsaKey_t *pubKey, rsaKey_t *priKey)
+void chargerCles(const char *nomFichier, rsaKey_t *pubKey, rsaKey_t *priKey)
 {
-    FILE *f = fopen(nomFichier, "r");
-
-    if (f == NULL)
-    {
-        perror("erreur lors du fopen");
-        exit(1);
-    }
-
+    FILE *f = openFile(nomFichier, "r");
     fscanf(f,"%lx %lx %lx %lx",&pubKey->E, &pubKey->N, &priKey->E, &priKey->N);
-
-    fclose(f);
+    closeFile(f);
 }
 
-uint64_t chiffrerCaractere(uint8_t caractere, rsaKey_t pubKey)
+uint64_t chiffrerCaractere(uint8_t caractere, const rsaKey_t *pubKey)
 {
-    uint64_t caractereChiffrer;
-
-    caractereChiffrer = puissance_mod_n(caractere,pubKey.E,pubKey.N);
-
-    return caractereChiffrer;
+    return puissance_mod_n(caractere,pubKey->E,pubKey->N);
 }
 
-uint8_t dechiffrerCaractere(uint64_t caractere, rsaKey_t priKey)
+uint8_t dechiffrerCaractere(uint64_t caractere, const rsaKey_t *priKey) //VOIR SI PAS MIEUX EN 1 SEULE LIGNE
 {
     uint64_t caractereDechiffrer;
 
-    caractereDechiffrer = puissance_mod_n(caractere,priKey.E,priKey.N);
-
+    caractereDechiffrer = puissance_mod_n(caractere,priKey->E,priKey->N);
+    assert(caractereDechiffrer < 256 && caractereDechiffrer >= 0)//A SUPPRIMER
     return (uint8_t) caractereDechiffrer;
 }
 
-void chiffrerTableau(uint8_t *entree, uint64_t *sortie, int taille, rsaKey_t pubKey)
+void chiffrerTableau(const uint8_t *entree, uint64_t *sortie, int taille, const rsaKey_t *pubKey)
 {
     for (int i = 0; i < taille; i++)
     {
@@ -66,48 +43,36 @@ void chiffrerTableau(uint8_t *entree, uint64_t *sortie, int taille, rsaKey_t pub
     }
 }
 
-void dechiffrerTableau(uint64_t *entree, uint8_t *sortie, int taille, rsaKey_t priKey)
+void dechiffrerTableau(const uint64_t *entree, uint8_t *sortie, int taille, const rsaKey_t *priKey)
 {
     for (int i = 0; i < taille; i++)
     {
         sortie[i] = dechiffrerCaractere(entree[i],priKey);
-    }  
+    }
 }
 
-void chiffrerFichier(char *fichierIn, char *fichierOut, rsaKey_t pubKey)
+void chiffrerFichier(const char *fichierIn, const char *fichierOut, const rsaKey_t *pubKey)
 {
-    FILE *in = fopen(fichierIn, "rb");
-    FILE *out = fopen(fichierOut, "wb");
-
-    if (in == NULL || out == NULL)
-    {
-        perror("erreur fopen");
-        exit(1);
-    }
+    FILE *in = openFile(fichierIn, "rb");
+    FILE *out = openFile(fichierOut, "wb");
 
     uint8_t caractere;
     uint64_t chiffre;
 
     while (fread(&caractere, sizeof(uint8_t), 1, in) == 1)
     {
-        chiffre = chiffrerCaractere(caractere,pubKey);
+        chiffre = chiffrerCaractere(caractere, pubKey);
         fwrite(&chiffre, sizeof(uint64_t), 1, out);
     }
 
-    fclose(in);
-    fclose(out);
+    closeFile(in);
+    closeFile(out);
 }
 
-void dechiffrerFichier(char *fichierIn, char *fichierOut, rsaKey_t priKey)
+void dechiffrerFichier(const char *fichierIn, const char *fichierOut, const rsaKey_t *priKey)
 {
-    FILE *in = fopen(fichierIn, "rb");
-    FILE *out = fopen(fichierOut, "wb");
-
-    if (in == NULL || out == NULL)
-    {
-        perror("erreur fopen");
-        exit(1);
-    }
+    FILE *in = openFile(fichierIn, "rb");
+    FILE *out = openFile(fichierOut, "wb");
 
     uint8_t caractere;
     uint64_t chiffre;
@@ -118,20 +83,14 @@ void dechiffrerFichier(char *fichierIn, char *fichierOut, rsaKey_t priKey)
         fwrite(&caractere, sizeof(uint8_t), 1, out);
     }
 
-    fclose(in);
-    fclose(out);
+    closeFile(in);
+    closeFile(out);
 }
 
-void fichierVersBase64(char *fichierIn, char *fichierOut)
+void fichierVersBase64(const char *fichierIn, const char *fichierOut)
 {
-    FILE *in = fopen(fichierIn,"rb");
-    FILE *out = fopen(fichierOut,"wb");
-
-    if(in == NULL || out == NULL)
-    {
-        perror ("erreur lors du fopen");
-        exit(1);
-    }
+    FILE *in = openFile(fichierIn,"rb");
+    FILE *out = openFile(fichierOut,"wb");
 
     /* récupération de la taille du fichier */
     fseek(in, 0, SEEK_END);
@@ -143,7 +102,7 @@ void fichierVersBase64(char *fichierIn, char *fichierOut)
     if (buffer == NULL)
     {
         perror("erreur malloc");
-        exit(1);
+        exit(3);
     }
 
     fread(buffer, 1, taille, in);
@@ -155,9 +114,9 @@ void fichierVersBase64(char *fichierIn, char *fichierOut)
     {
         perror("erreur base64_encode");
         free(buffer);
-        fclose(in);
-        fclose(out);
-        exit(1);
+        closeFile(in);
+        closeFile(out);
+        exit(4);
     }
 
     fwrite(encode,1,tailleBase64,out);
@@ -165,20 +124,14 @@ void fichierVersBase64(char *fichierIn, char *fichierOut)
     free(buffer);
     free(encode);
 
-    fclose(in);
-    fclose(out);
+    closeFile(in);
+    closeFile(out);
 }
 
-void base64VersFichier(char *fichierIn, char *fichierOut)
+void base64VersFichier(const char *fichierIn, const char *fichierOut)
 {
-    FILE *in = fopen(fichierIn,"rb");
-    FILE *out = fopen(fichierOut,"wb");
-
-    if (in == NULL || out == NULL)
-    {
-        perror ("erreur lors du fopen");
-        exit(1);
-    }
+    FILE *in = openFile(fichierIn,"rb");
+    FILE *out = openFile(fichierOut,"wb");
 
     fseek(in,0,SEEK_END);
     long taille = ftell(in);
@@ -189,7 +142,7 @@ void base64VersFichier(char *fichierIn, char *fichierOut)
     if (buffer == NULL)
     {
         perror("erreur malloc");
-        exit(1);
+        exit(3);
     }
 
     fread(buffer,1,taille,in);
@@ -199,11 +152,11 @@ void base64VersFichier(char *fichierIn, char *fichierOut)
 
     if (decode == NULL)
     {
-        perror("erreur base64_encode");
+        perror("erreur base64_decode");
         free(buffer);
-        fclose(in);
-        fclose(out);
-        exit(1);
+        closeFile(in);
+        closeFile(out);
+        exit(4);
     }
 
     fwrite(decode,1,tailleDecode,out);
@@ -211,9 +164,8 @@ void base64VersFichier(char *fichierIn, char *fichierOut)
     free(buffer);
     free(decode);
 
-    fclose(in);
-    fclose(out);
+    base64_cleanup();//VOIR SI C'EST SA PLACE (AJOUT DE RAF)
+
+    closeFile(in);
+    closeFile(out);
 }
-
-
-

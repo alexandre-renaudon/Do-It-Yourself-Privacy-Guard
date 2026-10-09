@@ -6,6 +6,7 @@
 
 #include "../src/outils/rsa_common_header.h"
 #include "../src/Phase1/phase1.h"
+#include "../src/outils/utils.c"
 
 static int fichiersIdentiques(const char *fichier1, const char *fichier2)
 {
@@ -63,7 +64,7 @@ static int ecrireFichier(const char *nomFichier, const void *donnees, size_t tai
     return 1;
 }
 
-static int testerFichierRSA(const char *nomTest, char *fichierOriginal, char *fichierChiffre, char *fichierDechiffre, const void *donnees, size_t taille, rsaKey_t pubKey, rsaKey_t priKey)
+static int testerFichierRSA(const char *nomTest, const char *fichierOriginal, const char *fichierChiffre,const char *fichierDechiffre, const void *donnees, size_t taille,const rsaKey_t *pubKey, const rsaKey_t *priKey)
 {
     if (!ecrireFichier(fichierOriginal, donnees, taille))
     {
@@ -210,12 +211,12 @@ static void testPhase10(rsaKey_t *pubKey, rsaKey_t *priKey)
     if (caractere == dechiffre)
     {
         printf("[OK] Test caractère\n");
-    } 
+    }
     else
     {
         printf("[ECHEC] Test caractère\n");
     }
-    
+
 
 }
 
@@ -379,13 +380,14 @@ int main(void)
     srand((unsigned int)time(NULL));
     logfp = stdout;
 
-    rsaKey_t pubKey;
-    rsaKey_t priKey;
+    keyPair_t keyPair = malloc(sizeof(keyPair_t));
 
-    testPhase10(&pubKey, &priKey);
-    testPhase11(pubKey, priKey);
-    testPhase12(pubKey, priKey);
-    testPhase13(pubKey);
+    testPhase10(&(keyPair->pubKey), &(keyPair->priKey));
+    testPhase11(&(keyPair->pubKey), &(keyPair->priKey));
+    testPhase12(&(keyPair->pubKey), &(keyPair->priKey));
+    testPhase13(&(keyPair->pubKey), &(keyPair->priKey));
+
+    free(keyPair);
 
     return 0;
 }
