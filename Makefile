@@ -30,7 +30,7 @@ endif
 OBJ_PHASE1 = $(OBJDIR)/testsPhase1.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o $(OBJDIR)/other_base64.o $(OBJDIR)/utils.o
 
 
-phase1 : $(OBJ_PHASE1) $(BINDIR) $(FILEDIR)
+phase1 : $(OBJ_PHASE1) $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $(BINDIR)/phase1 $(OBJ_PHASE1)
 	
 
@@ -45,7 +45,7 @@ $(OBJDIR)/%.o : $(SRCDIR)/phase1/%.c | $(OBJDIR)
 $(OBJDIR)/%.o : $(TESTDIR)/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS)
 	
-$(OBJDIR) $(BINDIR) $(FILEDIR) :
+$(OBJDIR) $(BINDIR) $(FILEDIR) $(LOGDIR) :
 	@mkdir -p $@
 	
 #Nettoyage
@@ -59,3 +59,5 @@ clean:
 	rmdir $(BINDIR)
 	rm -f $(FILEDIR)/*
 	rmdir $(FILEDIR)
+	rm -f $(LOGDIR)/*
+	rmdir  $(LOGDIR)

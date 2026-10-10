@@ -1,41 +1,39 @@
 #include "phase1.h"
-#include "utils.c"
+#include "../outils/utils.h"
 
-void afficherCle(const rsaKey_t *key)
+void afficherCle(rsaKey_t key)
 {
-    printf("E = %lx\n",key->E);
-    printf("N = %lx\n",key->N);
+    printf("E = %lx\n",key.E);
+    printf("N = %lx\n",key.N);
 }
 
-void sauverCles(const char *nomFichier,const rsaKey_t *pubKey,const rsaKey_t *priKey)
+void sauverCles(const char *nomFichier,const keyPair_t *keyPair)
 {
     FILE *f = openFile(nomFichier, "w");
-    fprintf(f,"%lx %lx\n%lx %lx",pubKey->E,pubKey->N,priKey->E,priKey->N);
+    fprintf(f,"%lx %lx\n%lx %lx",keyPair->pubKey.E,keyPair->pubKey.N,keyPair->privKey.E,keyPair->privKey.N);
     closeFile(f);
 }
 
-void chargerCles(const char *nomFichier, rsaKey_t *pubKey, rsaKey_t *priKey)
+void chargerCles(const char *nomFichier, keyPair_t *keyPair)
 {
     FILE *f = openFile(nomFichier, "r");
-    fscanf(f,"%lx %lx %lx %lx",&pubKey->E, &pubKey->N, &priKey->E, &priKey->N);
+    fscanf(f,"%lx %lx %lx %lx",&(keyPair->pubKey.E), &(keyPair->pubKey.N), &(keyPair->privKey.E), &(keyPair->privKey.N));
     closeFile(f);
 }
 
-uint64_t chiffrerCaractere(uint8_t caractere, const rsaKey_t *pubKey)
+uint64_t chiffrerCaractere(uint8_t caractere, rsaKey_t pubKey)
 {
-    return puissance_mod_n(caractere,pubKey->E,pubKey->N);
+    return puissance_mod_n(caractere,pubKey.E,pubKey.N);
 }
 
-uint8_t dechiffrerCaractere(uint64_t caractere, const rsaKey_t *priKey) //VOIR SI PAS MIEUX EN 1 SEULE LIGNE
+uint8_t dechiffrerCaractere(uint64_t caractere, rsaKey_t priKey)
 {
     uint64_t caractereDechiffrer;
-
-    caractereDechiffrer = puissance_mod_n(caractere,priKey->E,priKey->N);
-    assert(caractereDechiffrer < 256 && caractereDechiffrer >= 0)//A SUPPRIMER
+    caractereDechiffrer = puissance_mod_n(caractere,priKey.E,priKey.N);
     return (uint8_t) caractereDechiffrer;
 }
 
-void chiffrerTableau(const uint8_t *entree, uint64_t *sortie, int taille, const rsaKey_t *pubKey)
+void chiffrerTableau(const uint8_t *entree, uint64_t *sortie, int taille, rsaKey_t pubKey)
 {
     for (int i = 0; i < taille; i++)
     {
@@ -43,7 +41,7 @@ void chiffrerTableau(const uint8_t *entree, uint64_t *sortie, int taille, const 
     }
 }
 
-void dechiffrerTableau(const uint64_t *entree, uint8_t *sortie, int taille, const rsaKey_t *priKey)
+void dechiffrerTableau(const uint64_t *entree, uint8_t *sortie, int taille, rsaKey_t priKey)
 {
     for (int i = 0; i < taille; i++)
     {
@@ -51,7 +49,7 @@ void dechiffrerTableau(const uint64_t *entree, uint8_t *sortie, int taille, cons
     }
 }
 
-void chiffrerFichier(const char *fichierIn, const char *fichierOut, const rsaKey_t *pubKey)
+void chiffrerFichier(const char *fichierIn, const char *fichierOut, rsaKey_t pubKey)
 {
     FILE *in = openFile(fichierIn, "rb");
     FILE *out = openFile(fichierOut, "wb");
@@ -69,7 +67,7 @@ void chiffrerFichier(const char *fichierIn, const char *fichierOut, const rsaKey
     closeFile(out);
 }
 
-void dechiffrerFichier(const char *fichierIn, const char *fichierOut, const rsaKey_t *priKey)
+void dechiffrerFichier(const char *fichierIn, const char *fichierOut, rsaKey_t priKey)
 {
     FILE *in = openFile(fichierIn, "rb");
     FILE *out = openFile(fichierOut, "wb");
@@ -163,8 +161,6 @@ void base64VersFichier(const char *fichierIn, const char *fichierOut)
 
     free(buffer);
     free(decode);
-
-    base64_cleanup();//VOIR SI C'EST SA PLACE (AJOUT DE RAF)
 
     closeFile(in);
     closeFile(out);

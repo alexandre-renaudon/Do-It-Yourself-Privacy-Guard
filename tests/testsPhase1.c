@@ -6,7 +6,9 @@
 
 #include "../src/outils/rsa_common_header.h"
 #include "../src/Phase1/phase1.h"
-#include "../src/outils/utils.c"
+#include "../src/outils/utils.h"
+
+FILE* logfp;
 
 static int fichiersIdentiques(const char *fichier1, const char *fichier2)
 {
@@ -64,7 +66,7 @@ static int ecrireFichier(const char *nomFichier, const void *donnees, size_t tai
     return 1;
 }
 
-static int testerFichierRSA(const char *nomTest, const char *fichierOriginal, const char *fichierChiffre,const char *fichierDechiffre, const void *donnees, size_t taille,const rsaKey_t *pubKey, const rsaKey_t *priKey)
+static int testerFichierRSA(const char *nomTest, const char *fichierOriginal, const char *fichierChiffre,const char *fichierDechiffre, const void *donnees, size_t taille, const keyPair_t *keyPair)
 {
     if (!ecrireFichier(fichierOriginal, donnees, taille))
     {
@@ -72,8 +74,8 @@ static int testerFichierRSA(const char *nomTest, const char *fichierOriginal, co
         return 0;
     }
 
-    chiffrerFichier(fichierOriginal, fichierChiffre, pubKey);
-    dechiffrerFichier(fichierChiffre, fichierDechiffre, priKey);
+    chiffrerFichier(fichierOriginal, fichierChiffre, keyPair->pubKey);
+    dechiffrerFichier(fichierChiffre, fichierDechiffre, keyPair->privKey);
 
     if (fichiersIdentiques(fichierOriginal, fichierDechiffre))
     {
@@ -122,32 +124,74 @@ static int testerBase64AllerRetour(const char *nomTest, const void *donnees, siz
     return 0;
 }
 
-static void testPhase10(rsaKey_t *pubKey, rsaKey_t *priKey)
+static void testMAXPRIME()
+{
+    uint64_t valeursMax[] = {
+        60000,
+        65000,
+        70000,
+        80000,
+        100000,
+        150000
+    };
+
+    int nbValeurs = sizeof(valeursMax) / sizeof(valeursMax[0]);
+    int nbEssais = 100;
+
+    printf("\n===== TEST MAXPRIME =====\n\n");
+
+    for (int i = 0; i < nbValeurs; i++)
+    {
+        int nbEchecs = 0;
+
+        for (int j = 0; j < nbEssais; j++)
+        {
+            rsaKey_t pubKey;
+            rsaKey_t priKey;
+
+            genKeysRabin(&pubKey, &priKey, valeursMax[i]);
+
+            uint8_t original = 'A';
+
+            uint64_t chiffre = chiffrerCaractere(original, pubKey);
+
+            uint8_t resultat = dechiffrerCaractere(chiffre, priKey);
+
+            if (original != resultat)
+            {
+                nbEchecs++;
+            }
+        }
+
+        printf("MAXPRIME = %llu : %d echecs sur %d\n", (unsigned long long) valeursMax[i], nbEchecs, nbEssais);
+    }
+}
+
+static void testPhase10(keyPair_t *keyPair)
 {
     printf("\n========== TEST PHASE 1.0 ==========\n");
 
-    genKeysRabin(pubKey, priKey, MAX_PRIME);
+    genKeysRabin(&(keyPair->pubKey), &(keyPair->privKey), MAX_PRIME);
 
     /* ----- Affichage des clés ----- */
     printf("\n--- Affichage des clés ---\n");
     printf("Clé publique :\n");
-    afficherCle(*pubKey);
+    afficherCle(keyPair->pubKey);
     printf("Clé privée :\n");
-    afficherCle(*priKey);
+    afficherCle(keyPair->privKey);
 
     /* ----- Sauvegarde / chargement ----- */
     printf("\n--- Sauvegarde / chargement des clés ---\n");
 
-    sauverCles("cles_test.txt", *pubKey, *priKey);
+    sauverCles("./fichiers/cles_test.txt", keyPair);
 
-    rsaKey_t pubKeyChargee;
-    rsaKey_t priKeyChargee;
-    chargerCles("cles_test.txt", &pubKeyChargee, &priKeyChargee);
+    keyPair_t paireChargee;
+    chargerCles("./fichiers/cles_test.txt", &paireChargee);
 
-    if (pubKey->E == pubKeyChargee.E &&
-        pubKey->N == pubKeyChargee.N &&
-        priKey->E == priKeyChargee.E &&
-        priKey->N == priKeyChargee.N)
+    if (keyPair->pubKey.E == paireChargee.pubKey.E &&
+        keyPair->pubKey.N == paireChargee.pubKey.N &&
+        keyPair->privKey.E == paireChargee.privKey.E &&
+        keyPair->privKey.N == paireChargee.privKey.N)
     {
         printf("[OK] Sauvegarde / chargement des clés\n");
     }
@@ -202,8 +246,8 @@ static void testPhase10(rsaKey_t *pubKey, rsaKey_t *priKey)
     printf("\n--- Chiffrement / déchiffrement d'un caractère ---\n");
 
     uint8_t caractere = 'A';
-    uint64_t chiffre = chiffrerCaractere(caractere, *pubKey);
-    uint8_t dechiffre = dechiffrerCaractere(chiffre, *priKey);
+    uint64_t chiffre = chiffrerCaractere(caractere, keyPair->pubKey);
+    uint8_t dechiffre = dechiffrerCaractere(chiffre, keyPair->privKey);
 
     printf("Original  : %c\n", caractere);
     printf("Déchiffré : %c\n", dechiffre);
@@ -220,9 +264,9 @@ static void testPhase10(rsaKey_t *pubKey, rsaKey_t *priKey)
 
 }
 
-static void testPhase11(rsaKey_t pubKey, rsaKey_t priKey)
+static void testPhase11(const keyPair_t *keyPair)
 {
-    printf("\n========== TEST PHASE 1.1 ==========\n");
+    printf("\n========== TEST PHASE 1.1 ==========\n\n");
 
     uint8_t tests[][64] = {"Salut", "Bonjour le monde !", "ete a Toulouse", "été à Toulouse", "1234567890", "!@#$%^&*()"};
 
@@ -235,8 +279,8 @@ static void testPhase11(rsaKey_t pubKey, rsaKey_t priKey)
         uint64_t chiffre[taille];
         uint8_t dechiffre[taille];
 
-        chiffrerTableau(tests[i], chiffre, (int)taille, pubKey);
-        dechiffrerTableau(chiffre, dechiffre, (int)taille, priKey);
+        chiffrerTableau(tests[i], chiffre, (int)taille, keyPair->pubKey);
+        dechiffrerTableau(chiffre, dechiffre, (int)taille, keyPair->privKey);
 
         if (memcmp(tests[i], dechiffre, taille) == 0)
         {
@@ -255,9 +299,9 @@ static void testPhase11(rsaKey_t pubKey, rsaKey_t priKey)
     uint64_t chiffreBinaire[tailleBinaire];
     uint8_t dechiffreBinaire[tailleBinaire];
 
-    chiffrerTableau(donneesBinaires, chiffreBinaire, (int)tailleBinaire, pubKey);
+    chiffrerTableau(donneesBinaires, chiffreBinaire, (int)tailleBinaire, keyPair->pubKey);
 
-    dechiffrerTableau(chiffreBinaire, dechiffreBinaire, (int)tailleBinaire, priKey);
+    dechiffrerTableau(chiffreBinaire, dechiffreBinaire, (int)tailleBinaire, keyPair->privKey);
 
     if (memcmp(donneesBinaires, dechiffreBinaire, tailleBinaire) == 0)
     {
@@ -273,9 +317,9 @@ static void testPhase11(rsaKey_t pubKey, rsaKey_t priKey)
     printf( "BILAN PHASE 1.1 : %s (%zu/%zu tests réussis)\n", nbEchecs == 0 ? "OK" : "ECHEC", nbTestsTotal - (size_t)nbEchecs, nbTestsTotal);
 }
 
-static void testPhase12(rsaKey_t pubKey, rsaKey_t priKey)
+static void testPhase12(const keyPair_t *keyPair)
 {
-    printf("\n========== TEST PHASE 1.2 ==========\n");
+    printf("\n========== TEST PHASE 1.2 ==========\n\n");
 
     int nbEchecs = 0;
 
@@ -283,22 +327,22 @@ static void testPhase12(rsaKey_t pubKey, rsaKey_t priKey)
     const char messageUTF8[] = "été à Toulouse : ça fonctionne même avec des caractères accentués !";
     const uint8_t donneesBinaires[] = {0, 1, 2, 10, 127, 128, 200, 254, 255};
 
-    if (!testerFichierRSA("Fichier texte", "test_texte.txt", "test_texte_chiffre.bin", "test_texte_dechiffre.txt", message, strlen(message), pubKey, priKey))
+    if (!testerFichierRSA("./fichiers/Fichier texte", "./fichiers/test_texte.txt", "./fichiers/test_texte_chiffre.bin", "./fichiers/test_texte_dechiffre.txt", message, strlen(message), keyPair))
     {
         nbEchecs++;
     }
 
-    if (!testerFichierRSA("Fichier UTF-8", "test_utf8.txt", "test_utf8_chiffre.bin", "test_utf8_dechiffre.txt", messageUTF8, strlen(messageUTF8), pubKey, priKey))
+    if (!testerFichierRSA("./fichiers/Fichier UTF-8", "./fichiers/test_utf8.txt", "./fichiers/test_utf8_chiffre.bin", "./fichiers/test_utf8_dechiffre.txt", messageUTF8, strlen(messageUTF8), keyPair))
     {
         nbEchecs++;
     }
 
-    if (!testerFichierRSA("Fichier binaire", "test_binaire.bin", "test_binaire_chiffre.bin", "test_binaire_dechiffre.bin", donneesBinaires, sizeof(donneesBinaires), pubKey, priKey))
+    if (!testerFichierRSA("./fichiers/Fichier binaire", "./fichiers/test_binaire.bin", "./fichiers/test_binaire_chiffre.bin", "./fichiers/test_binaire_dechiffre.bin", donneesBinaires, sizeof(donneesBinaires), keyPair))
     {
         nbEchecs++;
     }
 
-    if (!testerFichierRSA("Fichier vide", "test_vide.txt", "test_vide_chiffre.bin", "test_vide_dechiffre.txt", NULL, 0, pubKey, priKey))
+    if (!testerFichierRSA("./fichiers/Fichier vide", "./fichiers/test_vide.txt", "./fichiers/test_vide_chiffre.bin", "./fichiers/test_vide_dechiffre.txt", NULL, 0, keyPair))
     {
         nbEchecs++;
     }
@@ -309,7 +353,7 @@ static void testPhase12(rsaKey_t pubKey, rsaKey_t priKey)
 
 static void testPhase13(rsaKey_t pubKey)
 {
-    printf("\n========== TEST PHASE 1.3 ==========\n");
+    printf("\n========== TEST PHASE 1.3 ==========\n\n");
 
     int nbEchecs = 0;
 
@@ -347,18 +391,18 @@ static void testPhase13(rsaKey_t pubKey)
     /* Test de conversion d'un fichier binaire en Base64 puis retour */
     const uint8_t donneesFichier[] = {0, 1, 2, 10, 127, 128, 200, 254, 255};
 
-    if (!ecrireFichier("test_base64_binaire.bin", donneesFichier, sizeof(donneesFichier)))
+    if (!ecrireFichier("./fichiers/test_base64_binaire.bin", donneesFichier, sizeof(donneesFichier)))
     {
         printf("[ECHEC] Fichier binaire -> Base64 -> fichier binaire\n");
         nbEchecs++;
     }
     else
     {
-        fichierVersBase64("test_base64_binaire.bin", "test_base64_binaire.b64");
+        fichierVersBase64("./fichiers/test_base64_binaire.bin", "./fichiers/test_base64_binaire.b64");
 
-        base64VersFichier("test_base64_binaire.b64", "test_base64_binaire_recup.bin");
+        base64VersFichier("./fichiers/test_base64_binaire.b64", "./fichiers/test_base64_binaire_recup.bin");
 
-        if (fichiersIdentiques("test_base64_binaire.bin", "test_base64_binaire_recup.bin"))
+        if (fichiersIdentiques("./fichiers/test_base64_binaire.bin", "./fichiers/test_base64_binaire_recup.bin"))
         {
             printf("[OK] Fichier binaire -> Base64 -> fichier binaire\n");
         }
@@ -378,16 +422,19 @@ static void testPhase13(rsaKey_t pubKey)
 int main(void)
 {
     srand((unsigned int)time(NULL));
-    logfp = stdout;
 
-    keyPair_t keyPair = malloc(sizeof(keyPair_t));
+    logfp = openFile("./logs/logfp.log","w");
 
-    testPhase10(&(keyPair->pubKey), &(keyPair->priKey));
-    testPhase11(&(keyPair->pubKey), &(keyPair->priKey));
-    testPhase12(&(keyPair->pubKey), &(keyPair->priKey));
-    testPhase13(&(keyPair->pubKey), &(keyPair->priKey));
+    keyPair_t *keyPair = malloc(sizeof(keyPair_t));
+
+    testPhase10(keyPair);
+    testMAXPRIME();
+    testPhase11(keyPair);
+    testPhase12(keyPair);
+    testPhase13(keyPair->pubKey);
 
     free(keyPair);
+    closeFile(logfp);
 
     return 0;
 }
