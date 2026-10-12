@@ -1,5 +1,18 @@
-PROJET RSA - PHASE 1.0 : README ET BILAN DE LA PARTIE
+#Do It Yourself : Privacy Guard
 
+##Equipe 1
+
+**Noms:** GAUTIER - MESTRE - OUMAR BERDIJI - RENAUDON
+
+##Utilisation du Makefile
+
+Pour compiler le programme, il suffit d'uiliser la commande **make phaseX** dans le cmd.
+
+Le fichier executable en résultant se trouvera dans le dossier bin, sous le nom **phaseX**.
+
+Pour nettoyer les dossiers et fichiers créés, c'est la commande **make clean** qui sera utilisée.
+
+##Phase 1 - Bilan des tests et valeurs de MAX_PRIME
 
 Ce README présente le travail réalisé pour la phase 1.0 du projet RSA, ainsi que le bilan demandé au point 7 du cahier des charges : valeur de MAXPRIME et exhaustivité des tests.
 
@@ -20,13 +33,7 @@ Les fonctions d'ouverture et de fermeture de fichiers (openFile et closeFile, da
 
 2. COMPILATION ET EXÉCUTION
 
-Les tests sont regroupés dans un seul programme, test_phase1, à lancer depuis la racine du projet. Il utilise les dossiers ./fichiers (fichiers de test) et ./logs (journal des clés générées), qui doivent exister. Exemple de compilation :
-
-   gcc -Wall -o test_phase1 tests/test_phase1.c src/Phase1/phase1.c src/outils/rsa_tools.c src/outils/bezout.c src/outils/other_base64.c src/outils/utils.c
-   ./test_phase1
-
 Le programme affiche [OK] ou [ECHEC] pour chaque test. Les clés étant tirées au hasard, les résultats chiffrés (nombre d'échecs de MAXPRIME par exemple) varient un peu d'une exécution à l'autre.
-
 
 3. TESTS RÉALISÉS (POINTS 2 À 5 DU CAHIER DES CHARGES)
 

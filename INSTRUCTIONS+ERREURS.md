@@ -23,11 +23,3 @@ Si les changements qui ont eu lieu ne concerne aucun de vos fichiers, un git pul
 créés des fonctions du même nom,... Il faudra là aussi faire un git pull, mais aussi dire quels changements il faut garder entre les votre et celui du git pull.
 
 Si vraiment vous doutez sur comment régler ça, hésitez pas à me demander
-
-
-## Erreurs
-
-J'ai mis cette partie là juste pour dire de faire attention sur le formatage des types, j'ai une erreur lors de la compilation de ses rsa_tools et bezout car
-il utilise **llu** et il compare des uint64 et int64. Il faudra donc voir si c'est normal ou pas.
-
-De plus, son rsa_common_head déclare un extern file, qu'il faudra déclarer obligatoirement dans le phase1.c je pense, sinon le code ne compile pas.
