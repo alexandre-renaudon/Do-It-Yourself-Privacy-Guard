@@ -35,6 +35,9 @@ void dechiffrerTableau(const uint64_t *entree, uint8_t *sortie, int taille, rsaK
 void chiffrerFichier(const char *fichierIn, const char *fichierOut, rsaKey_t pubKey);
 void dechiffrerFichier(const char *fichierIn, const char *fichierOut, rsaKey_t priKey);
 
+char* arrBytesToArrBase64(const uint8_t *arrBytes, size_t input_length,size_t *output_length);
+unsigned char* arrBase64ToArrBytes(const char *arrBase64, size_t input_length,size_t *output_length);
+
 void fichierVersBase64(const char *fichierIn, const char *fichierOut);
 void base64VersFichier(const char *fichierIn, const char *fichierOut);
 

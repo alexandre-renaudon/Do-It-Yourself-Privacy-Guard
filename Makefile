@@ -32,7 +32,6 @@ OBJ_PHASE1 = $(OBJDIR)/testsPhase1.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(
 
 phase1 : $(OBJ_PHASE1) $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $(BINDIR)/phase1 $(OBJ_PHASE1)
-	
 
 #Compilation
 

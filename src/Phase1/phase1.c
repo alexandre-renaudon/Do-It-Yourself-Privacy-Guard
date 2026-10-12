@@ -85,6 +85,16 @@ void dechiffrerFichier(const char *fichierIn, const char *fichierOut, rsaKey_t p
     closeFile(out);
 }
 
+char* arrBytesToArrBase64(const uint8_t *arrBytes, size_t input_length,size_t *output_length)
+{
+    return base64_encode(arrBytes, input_length, output_length);
+}
+
+unsigned char* arrBase64ToArrBytes(const char *arrBase64, size_t input_length,size_t *output_length)
+{
+    return base64_decode(arrBase64, input_length, output_length);
+}
+
 void fichierVersBase64(const char *fichierIn, const char *fichierOut)
 {
     FILE *in = openFile(fichierIn,"rb");

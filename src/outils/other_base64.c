@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <stdlib.h>
+#include "../Phase1/phase1.h"
 
 static char encoding_table[] = {'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
                                 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P',

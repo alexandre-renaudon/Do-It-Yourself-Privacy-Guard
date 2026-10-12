@@ -148,7 +148,7 @@ static void testMAXPRIME()
         {
             rsaKey_t pubKey;
             rsaKey_t priKey;
-
+            fprintf(logfp,"\n");
             genKeysRabin(&pubKey, &priKey, valeursMax[i]);
 
             uint8_t original = 'A';
@@ -159,6 +159,7 @@ static void testMAXPRIME()
 
             if (original != resultat)
             {
+                fprintf(logfp,"=====================ECHEC=====================\n");
                 nbEchecs++;
             }
         }
