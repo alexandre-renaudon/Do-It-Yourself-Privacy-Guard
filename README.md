@@ -1,10 +1,10 @@
-#Do It Yourself : Privacy Guard
+# Do It Yourself : Privacy Guard
 
-##Equipe 1
+## Equipe 1
 
 **Noms:** GAUTIER - MESTRE - OUMAR BERDIJI - RENAUDON
 
-##Utilisation du Makefile
+## Utilisation du Makefile
 
 Pour compiler le programme, il suffit d'uiliser la commande **make phaseX** dans le cmd.
 
@@ -12,7 +12,7 @@ Le fichier executable en résultant se trouvera dans le dossier bin, sous le nom
 
 Pour nettoyer les dossiers et fichiers créés, c'est la commande **make clean** qui sera utilisée.
 
-##Phase 1 - Bilan des tests et valeurs de MAX_PRIME
+## Phase 1 - Bilan des tests et valeurs de MAX_PRIME
 
 Ce README présente le travail réalisé pour la phase 1.0 du projet RSA, ainsi que le bilan demandé au point 7 du cahier des charges : valeur de MAXPRIME et exhaustivité des tests.
 
