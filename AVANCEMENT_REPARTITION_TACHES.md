@@ -8,37 +8,37 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 
 ### Phase 2 
 
-- [x] Mettre à jour le Makefile pour la phase 2 $\color{green}{\text{| **Raf - Terminé -** |}}$
+- [x] Mettre à jour le Makefile pour la phase 2 <mark>| **Raf - Terminé -** |</mark>
 
-- [x] Ecrire la fonction void puissance mod n gmp(mpz t res,uint64 a, uint64 e, uint64 n) | **Raf - Terminé -** | 
-- [ ] Test de la fonction | **Raf - En cours -** | 
+- [x] Ecrire la fonction void puissance mod n gmp(mpz t res,uint64 a, uint64 e, uint64 n) <mark>| **Raf - Terminé -** | </mark>
+- [ ] Test de la fonction <mark>| **Raf - En cours -** | </mark>
 
 - [ ] Ecrire les fonctions utiles pour :
-	- [ ] chiffrer un bloc et déchiffrer un bloc chiffré, | **Raf - En cours -** |
-	- [ ] chiffrer un message par blocs depuis un fichier et écrire le chiffré dans un fichier, | | 
-	- [ ] déchiffrer un message chiffré par blocs, depuis un fichier et écrire le résultat dans un fichier. | | 
-	- [ ] définir une méthode pour envoyer par mail les clefs publiques à des correspondants : base 64, conversion en hexad´ecimal utf8, ou autre, faîtes un choix. Ce choix peut impliquer des | | 
-		fonctions suppl´ementaires de conversion. Echanger vos clefs publiques dans l’´equipe. | | 
-- [ ] Tests des fonctions | | 
+	- [ ] chiffrer un bloc et déchiffrer un bloc chiffré, <mark>| **Raf - En cours -** |</mark>
+	- [ ] chiffrer un message par blocs depuis un fichier et écrire le chiffré dans un fichier, <mark>| | </mark>
+	- [ ] déchiffrer un message chiffré par blocs, depuis un fichier et écrire le résultat dans un fichier. <mark>| | </mark>
+	- [ ] définir une méthode pour envoyer par mail les clefs publiques à des correspondants : base 64, conversion en hexad´ecimal utf8, ou autre, faîtes un choix. Ce choix peut impliquer des <mark>| | </mark>
+		fonctions suppl´ementaires de conversion. Echanger vos clefs publiques dans l’´equipe. <mark>| | </mark>
+- [ ] Tests des fonctions <mark>| | </mark>
 
-- [ ] Une fonction qui convertit le chiffré en base64 et met le résultat dans un nouveau fichier. | | 
-- [ ] Test de la fonction | | 
+- [ ] Une fonction qui convertit le chiffré en base64 et met le résultat dans un nouveau fichier. <mark>| | </mark>
+- [ ] Test de la fonction <mark>| | </mark>
 
-- [ ] Une fonction qui convertit un fichier en base64 en binaire et met le résultat dans un nouveau fichier. | | 
-- [ ] Test de la fonction | | 
+- [ ] Une fonction qui convertit un fichier en base64 en binaire et met le résultat dans un nouveau fichier. <mark>| | </mark>
+- [ ] Test de la fonction <mark>| | </mark>
 
 ### Phase 3
 
-- [ ] Mettre à jour le Makefile pour la phase 3 | **Raf** |
+- [ ] Mettre à jour le Makefile pour la phase 3 <mark>| **Raf** |</mark>
 
-Créer un fichier phase3.c pour les fonctions de l'interprète, qui sera appelé dans main.c qui correspondra à notre programme principa
+Créer un fichier phase3.c pour les fonctions de l'interprète, qui sera appelé dans main.c qui correspondra à notre programme principal
 
 - [ ] Création de l'interprète de commandes: 
-	- [ ] Gestion des clefs de chiffrement de l’utilisateur | | 
-	- [ ] Gestion des clefs de signature de l’utilisateur | | 
-	- [ ] Gestion des clefs publiques des contacts de l’utilisateur | | 
+	- [ ] Gestion des clefs de chiffrement de l’utilisateur <mark>| | </mark>
+	- [ ] Gestion des clefs de signature de l’utilisateur <mark>| | </mark>
+	- [ ] Gestion des clefs publiques des contacts de l’utilisateur <mark>| | </mark>
 
-- [ ] Fonctions de Tests ? | | 
+- [ ] Fonctions de Tests ? <mark>| | </mark>
 
 ### Phase 4
 
