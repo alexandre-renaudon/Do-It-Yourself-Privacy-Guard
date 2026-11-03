@@ -29,9 +29,18 @@ endif
 
 OBJ_PHASE1 = $(OBJDIR)/testsPhase1.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o $(OBJDIR)/other_base64.o $(OBJDIR)/utils.o
 
+#Source for phase 2
+
+OBJ_PHASE2 = $(OBJDIR)/testsPhase2.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o $(OBJDIR)/other_base64.o $(OBJDIR)/utils.o $(OBJDIR)/phase2.o
+
 
 phase1 : $(OBJ_PHASE1) $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $(BINDIR)/phase1 $(OBJ_PHASE1)
+	
+phase2 : $(OBJ_PHASE2) $(BINDIR) $(FILEDIR) $(LOGDIR)
+	$(CC) -o $(BINDIR)/phase2 $(OBJ_PHASE2) -lgmp
+	
+#lgmp = link to libgmp
 
 #Compilation
 
@@ -40,6 +49,9 @@ $(OBJDIR)/%.o : $(SRCDIR)/outils/%.c | $(OBJDIR)
 	
 $(OBJDIR)/%.o : $(SRCDIR)/phase1/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS)
+	
+$(OBJDIR)/%.o : $(SRCDIR)/phase2/%.c | $(OBJDIR)
+	$(CC) -o $@ -c $< $(CFLAGS) 
 	
 $(OBJDIR)/%.o : $(TESTDIR)/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS)

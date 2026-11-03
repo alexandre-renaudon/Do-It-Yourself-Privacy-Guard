@@ -1,0 +1,75 @@
+# Avancement du projet : Répartition
+
+##Avancement du projet (PHASE 2-3 : DATE MAX = 10/11)
+
+N'oubliez pas d'installer GMP sur vos pc (Si c'est pas possible, dites le moi et je le mettrais en local dans le projet).
+
+Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
+
+### Phase 2 
+
+[X] Mettre à jour le Makefile pour la phase 2 **Raf - Terminé -
+
+[X] Ecrire la fonction void puissance mod n gmp(mpz t res,uint64 a, uint64 e, uint64 n) **Raf - Terminé -
+[ ] Test de la fonction **Raf - En cours -
+
+[ ] Ecrire les fonctions utiles pour :
+	[ ] chiffrer un bloc et déchiffrer un bloc chiffré, **Raf - En cours -
+	[ ] chiffrer un message par blocs depuis un fichier et écrire le chiffré dans un fichier,
+	[ ] déchiffrer un message chiffré par blocs, depuis un fichier et écrire le résultat dans un fichier.
+	[ ] définir une méthode pour envoyer par mail les clefs publiques à des correspondants : base 64, conversion en hexad´ecimal utf8, ou autre, faîtes un choix. Ce choix peut impliquer des
+		fonctions suppl´ementaires de conversion. Echanger vos clefs publiques dans l’´equipe.
+[ ] Tests des fonctions
+
+[ ] Une fonction qui convertit le chiffré en base64 et met le résultat dans un nouveau fichier.
+[ ] Test de la fonction
+
+[ ] Une fonction qui convertit un fichier en base64 en binaire et met le résultat dans un nouveau fichier.
+[ ] Test de la fonction
+
+### Phase 3
+
+[ ] Mettre à jour le Makefile pour la phase 3  **Raf
+
+Créer un fichier phase3.c pour les fonctions de l'interprète, qui sera appelé dans main.c qui correspondra à notre programme principal
+
+[ ] Création de l'interprète de commandes: 
+	[ ] Gestion des clefs de chiffrement de l’utilisateur
+	[ ] Gestion des clefs de signature de l’utilisateur
+	[ ] Gestion des clefs publiques des contacts de l’utilisateur
+
+[ ] Fonctions de Tests ?
+
+### Phase 4
+
+En attente
+
+### Phase 5
+	
+En attente
+
+## Github (Obsolète, on reste sur la même branche vu qu'on a commencé comme ça)
+
+### Avant de commit
+
+Avant tout commit et push, il faut supprimer les dossier obj et dir qui seront créés lors du make. Pour ce faire,
+il suffira juste d'utiliser la commande **make clean**.
+
+### Changer de branche
+
+Avant de pouvoir changer de branche, il faudra probablement d'abord faire un **git fetch origin** lorsque vous êtes sur
+la branche principale.
+
+Ensuite, pour pouvoir changer de branche de travail, il faudra utiliser la commande **git checkout nomDeBranche** (dans ce git par exemple, si vous voulez rejoindre la branche **Phase1**, il faudra donc faire **git checkout Phase1**).
+
+Une fois ceci fait, le fonctionnement sera comme d'habitude -> git add -> git commit -> git push
+
+### Que faire en cas de conflit lors du git push
+
+S'il y a un conflit, c'est que vous êtes en retard par rapport au repo Git. Il peut être dû au fait que quelqu'un d'autre a push ses changement avant vous ou autre.
+Si les changements qui ont eu lieu ne concerne aucun de vos fichiers, un git pull DEVRAIT normalement tout régler. Mais si vous avez effectué des changments au même endroits,
+créés des fonctions du même nom,... Il faudra là aussi faire un git pull, mais aussi dire quels changements il faut garder entre les votre et celui du git pull.
+
+Si vraiment vous doutez sur comment régler ça, hésitez pas à me demander
+
+
