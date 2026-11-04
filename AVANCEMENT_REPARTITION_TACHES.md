@@ -14,8 +14,8 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 - [ ] Test de la fonction <mark>| **Raf - En cours -** | </mark>
 
 - [ ] Ecrire les fonctions utiles pour :
-	- [ ] chiffrer un bloc et déchiffrer un bloc chiffré, <mark>| **Raf - En cours -** |</mark>
-	- [ ] chiffrer un message par blocs depuis un fichier et écrire le chiffré dans un fichier, <mark>| | </mark>
+	- [x] chiffrer un bloc et déchiffrer un bloc chiffré, <mark>| **Raf - Terminé -** |</mark>
+	- [ ] chiffrer un message par blocs depuis un fichier et écrire le chiffré dans un fichier, <mark>| **Raf - En cours -** | </mark>
 	- [ ] déchiffrer un message chiffré par blocs, depuis un fichier et écrire le résultat dans un fichier. <mark>| | </mark>
 	- [ ] définir une méthode pour envoyer par mail les clefs publiques à des correspondants : base 64, conversion en hexad´ecimal utf8, ou autre, faîtes un choix. Ce choix peut impliquer des <mark>| | </mark>
 		fonctions suppl´ementaires de conversion. Echanger vos clefs publiques dans l’´equipe. <mark>| | </mark>
