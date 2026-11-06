@@ -16,6 +16,7 @@
 // renvoyer (r, u, v)
 #include "rsa_common_header.h"
 #include "../Phase1/phase1.h"
+#include "../Phase2/phase2.h"
 /// \brief
 int64_t bezout(uint64_t a,uint64_t b,int64_t *u,int64_t *v){
 /// \pre a, b entier naturels
@@ -52,3 +53,69 @@ int64_t bezoutRSA(uint64_t a,uint64_t b,int64_t *u,int64_t *v){
   }
   return *u;
 }
+
+/*Fonctions de Bezout utilisant GMP pour empêcher le dépassement lorsque M et C > INT64_MAX*/
+
+void Bezout_GMP (uint64_t a,uint64_t b,mpz_t u,mpz_t v, mpz_t r) {
+    mpz_t rp, up, vp, rs, vs, us, q;
+    mpz_inits(rp, up, vp, rs, vs, us, q, NULL);
+
+    mpz_set_ui(r, a);
+    mpz_set_ui(rp, b);
+    mpz_set_ui(up, 0);
+    mpz_set_ui(vp, 1);
+
+	mpz_set_ui(u, 1);
+	mpz_set_ui(v, 0);
+
+    mpz_t iv1, iv2;
+    mpz_inits(iv1, iv2, NULL);
+
+    mpz_mul_ui(iv1, u, a);
+    mpz_addmul_ui(iv1, v, b);
+    mpz_mul_ui(iv2, up, a);
+    mpz_addmul_ui(iv2, vp, b);
+
+    assert(mpz_cmp(r, iv1) == 0 && mpz_cmp(rp, iv2));// invariant
+	while (mpz_cmp_ui(rp, 0) != 0){
+        /// \invariant r = a*u+b*v et r' = a*u'+b*v'
+        assert(mpz_cmp(r, iv1) == 0 && mpz_cmp(rp, iv2));// invariant
+
+        mpz_tdiv_q(q, r, rp);
+        mpz_set(rs, r);
+        mpz_set(us, u);
+        mpz_set(vs, v);
+        mpz_set(r, rp);
+        mpz_set(u, up);
+        mpz_set(v, vp);
+
+        mpz_mul(rp, q, rp);
+        mpz_sub(rp, rs, rp);
+        mpz_mul(up, q, up);
+        mpz_sub(up, us, up);
+        mpz_mul(vp, q, vp);
+        mpz_sub(vp, vs, vp);
+
+		mpz_mul_ui(iv1, u, a);
+        mpz_addmul_ui(iv1, v, b);
+        mpz_mul_ui(iv2, up, a);
+        mpz_addmul_ui(iv2, vp, b);
+	}
+
+	mpz_clears(rp, up, vp, rs, vs, us, q, iv1, iv2, NULL);
+}
+
+void BezoutRSA_GMP(uint64_t a,uint64_t b,mpz_t u,mpz_t v) {
+    mpz_t r;
+    mpz_init(r);
+    Bezout_GMP(a, b, u, v, r);
+    gmp_fprintf(logfp,"bezoutRSA : r = %Zd U = %Zd V = %Zd\n",r,u,v);
+
+    while (mpz_cmp_ui(u, 2) <= 0){
+        mpz_add_ui(u, u, b);
+    }
+
+    mpz_clear(r);
+
+}
+

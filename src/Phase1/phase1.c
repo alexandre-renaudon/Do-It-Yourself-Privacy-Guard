@@ -1,5 +1,4 @@
 #include "phase1.h"
-#include "../outils/utils.h"
 
 void afficherCle(rsaKey_t key)
 {

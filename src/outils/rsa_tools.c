@@ -5,6 +5,7 @@
 
 #include "rsa_common_header.h"
 #include "../Phase1/phase1.h"
+#include "../Phase2/phase2.h"
 
 void erreur(char* msg){
   printf("*** %s ***\n",msg);
@@ -252,4 +253,54 @@ void verifRabin(uint64_t max,int iterations){
     printf("%lu ",candidatPremier);
     res == 0?printf("non premier\n"):printf("ok\n");
   }
+}
+
+/*Fonctions de Bezout utilisant GMP pour empêcher le dépassement lorsque M et C > INT64_MAX*/
+
+void genKeysRabin_GMP(rsaKey_t *pubKey,rsaKey_t *privKey,uint64_t max_prime){
+    fprintf(logfp,">>>Max=%lu\n",max_prime);
+    int cpt1,cpt2;
+    uint64_t num1, num2, N;
+    do {
+        num1 = genereUintRabin(max_prime,&cpt1);
+        num2 = genereUintRabin(max_prime,&cpt2);
+        fprintf(stdout,"num1 = %llu num2 = %llu cpt1 = %d cpt2 = %d\n",num1,num2,cpt1,cpt2);
+        N = num1*num2;
+        fprintf(stdout,"%llu\n", N);
+    } while (N <= UINT32_MAX);
+
+    assert(num1 != num2);
+
+    uint64_t M = (num1-1)*(num2-1); //indicatrice d'Euler
+    fprintf(logfp,"num1 = %lu num2 = %lu cpt1 = %d cpt2 = %d\n",num1,num2,cpt1,cpt2);
+    uint64_t C = 2;
+
+    while (pgcdFast(C,M)!=1 && C<M){
+        C++;
+    }
+    assert(C<M);
+
+    mpz_t U, V;
+    mpz_inits(U, V, NULL);
+
+    BezoutRSA_GMP(C,M,U,V);
+
+    gmp_fprintf(logfp,"Retour de Bézout : U = %Zd V = %Zd C = %llu M = %llu\n",U,V,(unsigned long long)C,(unsigned long long)M);
+
+    mpz_t calcul1, calcul2;
+    mpz_inits(calcul1, calcul2, NULL);
+    mpz_mul_ui(calcul1, U, C);
+    mpz_addmul_ui(calcul1, V, M);
+    mpz_mod_ui(calcul2,calcul1, M);
+
+    gmp_fprintf(logfp,"Calcul : C*U + M*V = %Zd, C*U + M*V mod M = %Zd\n",calcul1,calcul2);
+
+    assert(mpz_cmp_ui(U, 2) >    0 && mpz_cmp_ui(U, M) < 0);
+
+    pubKey->E = C;
+    pubKey->N = N;
+    privKey->E = mpz_get_ui(U);
+    privKey->N = N;
+
+    mpz_clears(U,V,calcul1,calcul2, NULL);
 }

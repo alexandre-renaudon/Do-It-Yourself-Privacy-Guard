@@ -2,16 +2,23 @@
 #define PHASE2_H_INCLUDED
 
 #include "../Phase1/phase1.h"
-#include <gmp.h>
 
 //Prototypage des fonctions de int2char.c
 
 uint32_t convert_4byte2int(uint8_t *b);
 void convertInt2uchar(uint32_t nb,uint8_t *tab4bytes);
 
+//Prototypage des fonctions utilisant GMP
+
+void Bezout_GMP (uint64_t a,uint64_t b,mpz_t u,mpz_t v, mpz_t r);
+void BezoutRSA_GMP(uint64_t a,uint64_t b,mpz_t u,mpz_t v);
+void genKeysRabin_GMP(rsaKey_t *pubKey,rsaKey_t *privKey,uint64_t max_prime);
+
 //Prototypage des fonctions de la phase 2
 
-void test();
 void puissance_mod_n_gmp(mpz_t res,uint64_t a, uint64_t e, uint64_t n);
+uint64_t chiffrerBloc(uint8_t *bloc, rsaKey_t pubKey);
+void dechiffrerBloc(uint64_t intChiffre, uint8_t *blocDechiffre, rsaKey_t privKey);
+void chiffrageBlocFichier (const char *fichierEntree, const char *fichierSortie, rsaKey_t pubKey);
 
 #endif // PHASE2_H_INCLUDED

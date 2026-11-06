@@ -15,7 +15,7 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 
 - [ ] Ecrire les fonctions utiles pour :
 	- [x] chiffrer un bloc et déchiffrer un bloc chiffré, <mark>| **Raf - Terminé -** |</mark>
-	- [ ] chiffrer un message par blocs depuis un fichier et écrire le chiffré dans un fichier, <mark>| **Raf - En cours -** | </mark>
+	- [x] chiffrer un message par blocs depuis un fichier et écrire le chiffré dans un fichier, <mark>| **Raf - Terminé -** | </mark>
 	- [ ] déchiffrer un message chiffré par blocs, depuis un fichier et écrire le résultat dans un fichier. <mark>| **Alex - En cours** | </mark>
 	- [ ] définir une méthode pour envoyer par mail les clefs publiques à des correspondants : base 64, conversion en hexad´ecimal utf8, ou autre, faîtes un choix. Ce choix peut impliquer des <mark>|**Alex** | </mark>
 		fonctions suppl´ementaires de conversion. Echanger vos clefs publiques dans l’´equipe. <mark>| | </mark>
@@ -24,7 +24,7 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 - [ ] Une fonction qui convertit le chiffré en base64 et met le résultat dans un nouveau fichier. <mark>|**Alex** | </mark>
 - [ ] Test de la fonction <mark>|**Alex** | </mark>
 
-- [ ] Une fonction qui convertit un fichier en base64 en binaire et met le résultat dans un nouveau fichier. <mark>| | </mark>
+- [ ] Une fonction qui convertit un fichier en base64 en binaire et met le résultat dans un nouveau fichier. <mark>| **Raf - En cours -** | </mark>
 - [ ] Test de la fonction <mark>| | </mark>
 
 ### Phase 3

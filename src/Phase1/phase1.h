@@ -2,6 +2,7 @@
 #define __PHASE_1_H__
 
 #include "../outils/rsa_common_header.h"
+#include "../outils/utils.h"
 
 //Prototypage des fonctions de rsa_tools.c
 
