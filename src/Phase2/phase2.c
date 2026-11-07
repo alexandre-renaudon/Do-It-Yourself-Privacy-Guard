@@ -43,7 +43,6 @@ void dechiffrerBloc(uint64_t intChiffre, uint8_t *blocDechiffre, rsaKey_t privKe
     mpz_clear(intDechiffre);
 }
 
-//Retourne le nombre d'octet lu dans le fichier d'entrée, valeur nécessaire lorsqu'un fichier à un nombre d'octet non divisible par 4
 void chiffrageBlocFichier (const char *fichierEntree, const char *fichierSortie, rsaKey_t pubKey) {
     /// \brief chiffre un fichier par bloc, en ayant comme 1er bloc en en-tête la taille du fichier à chiffrer
     FILE* entree = openFile(fichierEntree, "rb");
@@ -57,7 +56,7 @@ void chiffrageBlocFichier (const char *fichierEntree, const char *fichierSortie,
         fprintf(stderr, "Impossible de trouver la position dans le fichier");
         closeFile(entree);
         closeFile(sortie);
-        exit(4);
+        exit(5);
     }
 
     uint64_t nbOctetEntree = ftell(entree);
@@ -87,4 +86,54 @@ void chiffrageBlocFichier (const char *fichierEntree, const char *fichierSortie,
     ///N.B : Ne pas oublier de faire la vérification d'erreurs pour les fread fwrite + peut etre transformer la fonction en int pour ne pas exit
     ///s'il y a erreur de position par ex
 
+}
+
+/// FONCTIONS A ECRIRE
+
+/*void dechiffrage_bloc_fichier (const char *fichierEntree, const char *fichierSortie, rsaKey_t privKey) {
+
+}
+
+void chiffrement_cle_publique() {
+    ///Choisir comment convertir la cle_publique (Base64, Hexadécimal,...) , et la stocker dans un fichier .key
+}
+
+void conversion_chiffre_vers_base64(const char *fichierChiffre, const char *fichierBase64) {
+
+}*/
+
+///
+
+void conversion_base64_vers_chiffre(const char *fichierBase64, const char *fichierChiffre) { /// A tester
+    /// \brief converti un fichier écrit en base64 en fichier binaire chiffré
+    FILE* entree = openFile(fichierBase64, "r");
+    FILE* sortie = openFile(fichierChiffre, "wb");
+    char blocBase64[4];
+    uint8_t* blocChiffre;
+    size_t taille_entree, taille_sortie;
+
+    while ((taille_entree = fread(blocBase64, sizeof(char), 4, entree)) == 4) {
+        blocChiffre = base64_decode(blocBase64, taille_entree, &taille_sortie);
+
+        if (blocChiffre == NULL) {
+        ///Voir si pas mieux de retourner int plutôt que faire un exit (Pas nécessaire d'arrêter le prgm juste pour une erreur de déchiffrement)
+            fprintf(stderr, "Erreur lors du décodage de la base64\n");
+            closeFile(entree);
+            closeFile(sortie);
+            exit(6);
+        }
+
+        fwrite(blocChiffre, sizeof(uint8_t), taille_sortie, sortie);
+        free(blocChiffre);
+    }
+
+    if (taille_entree != 0 || !feof(entree)) {
+        fprintf(stderr, "Fin du fichier non atteinte, décodage de la base64 non complet\n");
+        closeFile(entree);
+        closeFile(sortie);
+        exit(7);
+    }
+
+    closeFile(entree);
+    closeFile(sortie);
 }

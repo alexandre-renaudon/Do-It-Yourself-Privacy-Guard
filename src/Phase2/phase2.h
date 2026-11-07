@@ -20,5 +20,7 @@ void puissance_mod_n_gmp(mpz_t res,uint64_t a, uint64_t e, uint64_t n);
 uint64_t chiffrerBloc(uint8_t *bloc, rsaKey_t pubKey);
 void dechiffrerBloc(uint64_t intChiffre, uint8_t *blocDechiffre, rsaKey_t privKey);
 void chiffrageBlocFichier (const char *fichierEntree, const char *fichierSortie, rsaKey_t pubKey);
+/// 3 FONCTIONS MANQUANTES A ECRIRE
+void conversion_base64_vers_chiffre(const char *fichierBase64, const char *fichierChiffre);
 
 #endif // PHASE2_H_INCLUDED
