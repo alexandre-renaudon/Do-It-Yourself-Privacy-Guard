@@ -6,9 +6,13 @@
 
 ## Utilisation du Makefile
 
-Pour compiler le programme, il suffit d'uiliser la commande **make phaseX** dans le cmd.
+Pour compiler le programme des phases 1 et 2, il suffit d'uiliser la commande **make phaseX** dans le cmd.
 
 Le fichier executable en résultant se trouvera dans le dossier bin, sous le nom **phaseX**.
+
+Pour compiler le programme principal (à partir de la phase 3), il faut utiliser **make** ou **make all** dans le cmd.
+
+Le fichier executable en résultant se trouvera dans le dossier bin sous le nom **main**.
 
 Pour nettoyer les dossiers et fichiers créés, c'est la commande **make clean** qui sera utilisée.
 

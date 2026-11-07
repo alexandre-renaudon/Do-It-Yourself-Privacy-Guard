@@ -29,12 +29,12 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 
 ### Phase 3
 
-- [ ] Mettre à jour le Makefile pour la phase 3 <mark>| **Raf - En Cours - ** |</mark>
+- [x] Mettre à jour le Makefile pour la phase 3 <mark>| **Raf - Terminé - ** |</mark>
 
-Créer un fichier phase3.c pour les fonctions de l'interprète, qui sera appelé dans main.c qui correspondra à notre programme principal <mark>| **Raf - En Cours - ** |</mark>
+- [x] Créer un fichier phase3.c pour les fonctions de l'interprète, qui sera appelé dans main.c qui correspondra à notre programme principal <mark>| **Raf - Terminé - ** |</mark>
 
 - [ ] Création de l'interprète de commandes: 
-	- [ ] Gestion des clefs de chiffrement de l’utilisateur <mark>| | </mark>
+	- [ ] Gestion des clefs de chiffrement de l’utilisateur <mark>| **Raf - En cours -** | </mark>
 	- [ ] Gestion des clefs de signature de l’utilisateur <mark>| | </mark>
 	- [ ] Gestion des clefs publiques des contacts de l’utilisateur <mark>| | </mark>
 	

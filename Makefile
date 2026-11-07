@@ -33,12 +33,21 @@ OBJ_PHASE1 = $(OBJDIR)/testsPhase1.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(
 
 OBJ_PHASE2 = $(OBJDIR)/testsPhase2.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o $(OBJDIR)/other_base64.o $(OBJDIR)/utils.o $(OBJDIR)/int2char.o $(OBJDIR)/phase2.o 
 
+#Source for phase 3
+
+OBJ_PHASE3 =  $(OBJDIR)/main.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o $(OBJDIR)/other_base64.o $(OBJDIR)/utils.o $(OBJDIR)/int2char.o $(OBJDIR)/phase2.o $(OBJDIR)/phase3.o 
+
+#Make commands
+
+all : $(OBJ_PHASE3) $(BINDIR) $(FILEDIR) $(LOGDIR)
+	$(CC) -o $(BINDIR)/main $(OBJ_PHASE3) -lgmp
 
 phase1 : $(OBJ_PHASE1) $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $(BINDIR)/phase1 $(OBJ_PHASE1)
 	
 phase2 : $(OBJ_PHASE2) $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $(BINDIR)/phase2 $(OBJ_PHASE2) -lgmp
+	
 	
 #lgmp = link to libgmp
 
@@ -53,8 +62,14 @@ $(OBJDIR)/%.o : $(SRCDIR)/phase1/%.c | $(OBJDIR)
 $(OBJDIR)/%.o : $(SRCDIR)/phase2/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS) 
 	
+$(OBJDIR)/%.o : $(SRCDIR)/phase3/%.c | $(OBJDIR)
+	$(CC) -o $@ -c $< $(CFLAGS) 
+	
 $(OBJDIR)/%.o : $(TESTDIR)/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS)
+	
+$(OBJDIR)/%.o : $(SRCDIR)/%.c | $(OBJDIR)
+	$(CC) -o $@ -c $< $(CFLAGS) 
 	
 $(OBJDIR) $(BINDIR) $(FILEDIR) $(LOGDIR) :
 	@mkdir -p $@

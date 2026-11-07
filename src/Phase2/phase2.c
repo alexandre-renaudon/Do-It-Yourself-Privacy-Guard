@@ -98,6 +98,8 @@ void chiffrement_cle_publique() {
     ///Choisir comment convertir la cle_publique (Base64, Hexadécimal,...) , et la stocker dans un fichier .key
 }
 
+void dechiffrement_cle_publique() {}
+
 void conversion_chiffre_vers_base64(const char *fichierChiffre, const char *fichierBase64) {
 
 }*/
