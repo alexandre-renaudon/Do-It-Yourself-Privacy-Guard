@@ -2,39 +2,71 @@
 
 FILE* logfp ;
 
+///Structures de liste chainées
+
 typedef struct cles_s {
     char* keyId;
     char* type;
     keyPair_t paireCle;
     struct cles_s *suivant;
+    struct cles_s *precedent;
 }cles_t;
 
 typedef struct liste_cles_s {
-    cles_t* premier;
+    cles_t* sentinelle;
+    unsigned int nb_elem;
 }liste_cles_t;
 
-static FILE* fichierCharge = NULL;
+///Fonctions sur liste
 
-static void listKeys(liste_cles_t listeCles, const char* keyId) {
-    if (listeCles.premier == NULL) {
+static liste_cles_t* creerListe () {
+    liste_cles_t* listeCles = malloc(sizeof(liste_cles_t));
+    listeCles->sentinelle = malloc(sizeof(cles_t));
+    listeCles->sentinelle->suivant = listeCles->sentinelle->precedent = listeCles->sentinelle;
+    listeCles->nb_elem = 0;
+    return listeCles;
+}
+
+static void libererListe(liste_cles_t* listeCle) {
+    cles_t* e = listeCle->sentinelle->suivant;
+
+    while (e != listeCle->sentinelle) {
+        cles_t* tmp = e->suivant;
+        free(e);
+        e = tmp;
+    }
+
+    free(listeCle->sentinelle);
+    free(listeCle);
+    listeCle = NULL;
+}
+
+///Fonction sur les commandes user
+
+static void listKeys(const liste_cles_t* listeCles, const char* keyId) {
+    if (listeCles->nb_elem == 0) {
         fprintf(stdout, "Aucune clé chargée dans le programme.\n");
         return;
     }
 
+    unsigned int i = 0;
+
     if (keyId == NULL) {
-        for (cles_t *it = listeCles.premier; it != NULL; it = it->suivant) {
+        for (cles_t *it = listeCles->sentinelle->suivant; i < listeCles->nb_elem; it = it->suivant) {
             fprintf(stdout, "keyid : %s | type : %s\n", it->keyId, it->type);
+            ++i;
         }
         return;
     }
 
-    cles_t *it = listeCles.premier;
+    cles_t *it = listeCles->sentinelle->suivant;
 
-    while(it != NULL && strcmp(it->keyId, keyId) != 0) {
+    while(i < listeCles->nb_elem && strcmp(it->keyId, keyId) != 0) {
         it = it->suivant;
+        ++i;
     }
 
-    if (it != NULL)
+    if (i < listeCles->nb_elem)
         fprintf(stdout, "keyid : %s | type : %s\n", it->keyId, it->type);
     else
         fprintf(stdout, "Le keyid : %s n'existe pas\n", keyId);
@@ -42,54 +74,40 @@ static void listKeys(liste_cles_t listeCles, const char* keyId) {
     return;
 }
 
-static void crypt(const char *fileIn, const char *fileOut, const char *keyId, liste_cles_t listeCles) {
-    /// \brief chiffre un fichier en utilisant la clé publique associée au keyId
-    cles_t *it = listeCles.premier;
+static void rmkeys(liste_cles_t* listeCles, const char* keyId) {
+    if (listeCles->nb_elem == 0) {
+        fprintf(stdout, "Aucune clé chargée dans le programme.\n");
+        return;
+    }
 
-    while(it != NULL && strcmp(it->keyId, keyId) != 0) {
+    cles_t *it = listeCles->sentinelle->suivant;
+    unsigned int i = 0;
+
+    while(i < listeCles->nb_elem && strcmp(it->keyId, keyId) != 0) {
         it = it->suivant;
+        ++i;
     }
 
-    if (it == NULL) {
-        fprintf(stderr, "Le keyid : %s n'existe pas\n", keyId);
-        return;
+    if (i == listeCles->nb_elem) {
+        fprintf(stdout, "Le keyid : %s n'existe pas\n", keyId);
+    } else {
+        it->suivant->precedent = it->precedent;
+        it->precedent->suivant = it->suivant;
+        free(it);
+        --(listeCles->nb_elem);
+        fprintf(stdout, "Le keyid : %s a été supprimé de la liste\n", keyId);
     }
 
-    if (strcmp(it->type, "public") != 0) {
-        fprintf(stderr, "La clef associée au keyid : %s n'est pas une clef publique\n", keyId);
-        return;
-    }
-
-    chiffrageBlocFichier(fileIn, fileOut, it->paireCle.pubKey);
 }
 
-static void uncrypt(const char *fileIn, const char *fileOut, const char *keyId, liste_cles_t listeCles) {
-    /// \brief dechiffre un fichier en utilisant la clef privee associee au keyId
-    cles_t *it = listeCles.premier;
-
-    while(it != NULL && strcmp(it->keyId, keyId) != 0) {
-        it = it->suivant;
-    }
-
-    if (it == NULL) {
-        fprintf(stderr, "Le keyid : %s n'existe pas\n", keyId);
-        return;
-    }
-
-    if (strcmp(it->type, "private") != 0) {
-        fprintf(stderr, "La clef associée au keyid : %s n'est pas une clef privée\n", keyId);
-        return;
-    }
-
-    dechiffrage_bloc_fichier(fileIn, fileOut, it->paireCle.privKey);
-}
+///Fonction principale de l'interprète
 
 void interprete() {
     char entree_usr [50];
     char* tab_args[4];
     char* arg;
     int taille;
-    liste_cles_t liste_cles = {NULL};
+    liste_cles_t* listeCles = creerListe();
 
     do {
         taille = 0;
@@ -113,18 +131,14 @@ void interprete() {
 
         //Connexion des commandes avec les différentes fonctions
         if ((taille == 1 || taille == 2) && strcmp(tab_args[0], "listkeys") == 0) {
-            if (taille == 1) listKeys(liste_cles, NULL);
-            else listKeys(liste_cles, tab_args[1]);
-        } else if (taille == 4 && strcmp(tab_args[0], "crypt") == 0) {
-            crypt(tab_args[1], tab_args[2], tab_args[3], liste_cles);
-        } else if (taille == 4 && strcmp(tab_args[0], "uncrypt") == 0) {
-            uncrypt(tab_args[1], tab_args[2], tab_args[3], liste_cles);
-        } else if (strcmp(tab_args[0], "quit") != 0) {
-            fprintf(stderr, "Commande invalide\n");
-        }
+            if (taille == 1) listKeys(listeCles, NULL);
+            else listKeys(listeCles, tab_args[1]);
+        } else if (taille == 2 && strcmp(tab_args[0], "rmkeys") == 0) rmkeys(listeCles, tab_args[1]);
 
 
     } while (taille == 0 || strcmp(tab_args[0], "quit") != 0);
 
     printf("Fermeture du programme...\n");
+
+    libererListe(listeCles);
 }
