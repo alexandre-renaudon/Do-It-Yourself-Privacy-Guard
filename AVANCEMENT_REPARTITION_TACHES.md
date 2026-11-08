@@ -17,11 +17,11 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 	- [x] chiffrer un bloc et déchiffrer un bloc chiffré, <mark>| **Raf - Terminé -** |</mark>
 	- [x] chiffrer un message par blocs depuis un fichier et écrire le chiffré dans un fichier, <mark>| **Raf - Terminé -** | </mark>
 	- [x] déchiffrer un message chiffré par blocs, depuis un fichier et écrire le résultat dans un fichier. <mark>| **Pierre - Terminé -** | </mark>
-	- [ ] définir une méthode pour envoyer par mail les clefs publiques à des correspondants : base 64, conversion en hexad´ecimal utf8, ou autre, faîtes un choix. Ce choix peut impliquer des fonctions supplémentaires de conversion. Echanger vos clefs publiques dans l’´equipe. <mark>|**Alex** | </mark>
-- [ ] Tests des fonctions <mark>|**Alex** | </mark>
+	- [x] définir une méthode pour envoyer par mail les clefs publiques à des correspondants : base 64, conversion en hexad´ecimal utf8, ou autre, faîtes un choix. Ce choix peut impliquer des fonctions supplémentaires de conversion. Echanger vos clefs publiques dans l’´equipe. <mark>|**Alex - Terminé** | </mark>
+- [] Tests des fonctions <mark>|**Alex** | </mark>
 
 - [x] Une fonction qui convertit le chiffré en base64 et met le résultat dans un nouveau fichier. <mark>|**Pierre - Terminé -** | </mark>
-- [ ] Test de la fonction <mark>|**Alex** | </mark>
+- [] Test de la fonction <mark>| | </mark>
 
 - [x] Une fonction qui convertit un fichier en base64 en binaire et met le résultat dans un nouveau fichier. <mark>| **Raf - Terminé -** | </mark>
 - [ ] Test de la fonction <mark>| | </mark>

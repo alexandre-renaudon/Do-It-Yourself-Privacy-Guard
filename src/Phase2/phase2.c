@@ -138,8 +138,99 @@ void dechiffrage_bloc_fichier (const char *fichierEntree, const char *fichierSor
 }
 
 void dechiffrement_cle_publique() {}
-
 */
+void sauvegarder_cle_publique_base64(rsaKey_t pubKey, const char *fichierSortie)
+{
+    char cleTexte[40];
+
+    int tailleTexte = snprintf(cleTexte, sizeof(cleTexte), "%016lx:%016lx", pubKey.E, pubKey.N);
+
+    if (tailleTexte < 0 || tailleTexte >= (int)sizeof(cleTexte)) 
+    {
+        fprintf(stderr, "Erreur lors de la conversion de la cle publique\n");
+        return;
+    }
+
+    size_t tailleBase64;
+
+    char *cleBase64 = arrBytesToArrBase64((const uint8_t *)cleTexte, (size_t)tailleTexte, &tailleBase64);
+
+    if (cleBase64 == NULL) 
+    {
+        fprintf(stderr, "Erreur lors de l'encodage Base64 de la cle publique\n");
+        return;
+    }
+
+    FILE *sortie = openFile(fichierSortie, "wb");
+
+    if (fwrite(cleBase64, sizeof(char), tailleBase64, sortie) != tailleBase64) 
+    {
+        fprintf(stderr, "Erreur lors de l'ecriture de la cle publique\n");
+    }
+
+    free(cleBase64);
+    closeFile(sortie);
+}
+
+void charger_cle_publique_base64(const char *fichierEntree, rsaKey_t *pubKey)
+{
+    FILE *entree = openFile(fichierEntree, "rb");
+
+    fseek(entree, 0, SEEK_END);
+    long taille = ftell(entree);
+    rewind(entree);
+
+    char *buffer = malloc(taille);
+
+    if (buffer == NULL) 
+    {
+        perror("Erreur malloc");
+        closeFile(entree);
+        return;
+    }
+
+    if (fread(buffer, 1, taille, entree) != (size_t)taille) 
+    {
+        fprintf(stderr, "Erreur lors de la lecture de la cle publique\n");
+        free(buffer);
+        closeFile(entree);
+        return;
+    }
+
+    closeFile(entree);
+
+    size_t tailleDecodee;
+
+    unsigned char *decode = arrBase64ToArrBytes(buffer, taille, &tailleDecodee);
+
+    free(buffer);
+
+    if (decode == NULL) 
+    {
+        fprintf(stderr, "Erreur lors du decodage Base64 de la cle publique\n");
+        return;
+    }
+
+    char cleTexte[40];
+
+    if (tailleDecodee >= sizeof(cleTexte)) 
+    {
+        fprintf(stderr, "Cle publique invalide\n");
+        free(decode);
+        return;
+    }
+
+    memcpy(cleTexte, decode, tailleDecodee);
+    cleTexte[tailleDecodee] = '\0';
+
+    free(decode);
+
+    if (sscanf(cleTexte, "%lx:%lx", &pubKey->E, &pubKey->N) != 2) 
+    {
+        fprintf(stderr, "Format de cle publique invalide\n");
+        return;
+    }
+}
 
 ///
 
