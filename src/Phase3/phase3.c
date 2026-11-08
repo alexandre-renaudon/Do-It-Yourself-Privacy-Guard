@@ -45,7 +45,7 @@ static void libererListe(liste_cles_t* listeCle) {
 
 static void listKeys(const liste_cles_t* listeCles, const char* keyId) {
     if (listeCles->nb_elem == 0) {
-        fprintf(stdout, "Aucune clé chargée dans le programme.\n");
+        fprintf(stdout, "Aucune clef chargee dans le programme.\n");
         return;
     }
 
@@ -76,7 +76,7 @@ static void listKeys(const liste_cles_t* listeCles, const char* keyId) {
 
 static void rmkeys(liste_cles_t* listeCles, const char* keyId) {
     if (listeCles->nb_elem == 0) {
-        fprintf(stdout, "Aucune clé chargée dans le programme.\n");
+        fprintf(stdout, "Aucune clef chargee dans le programme.\n");
         return;
     }
 
@@ -95,10 +95,65 @@ static void rmkeys(liste_cles_t* listeCles, const char* keyId) {
         it->precedent->suivant = it->suivant;
         free(it);
         --(listeCles->nb_elem);
-        fprintf(stdout, "Le keyid : %s a été supprimé de la liste\n", keyId);
+        fprintf(stdout, "Le keyid : %s a ete supprime de la liste\n", keyId);
     }
 
 }
+
+static void crypt(const char *fileIn, const char *fileOut, const char *keyId, const liste_cles_t* listeCles) {
+    /// \brief chiffre un fichier en utilisant la clé publique associée au keyId
+    if (listeCles == NULL || listeCles->nb_elem == 0) {
+        fprintf(stderr, "Aucune clef chargee dans le programme.\n");
+        return;
+    }
+
+    cles_t *it = listeCles->sentinelle->suivant;
+
+    while (it != listeCles->sentinelle && strcmp(it->keyId, keyId) != 0) {
+        it = it->suivant;
+    }
+
+    if (it == listeCles->sentinelle) {
+        fprintf(stderr, "Le keyid : %s n'existe pas\n", keyId);
+        return;
+    }
+
+    if (strcmp(it->type, "public") != 0) {
+        fprintf(stderr, "La clef associee au keyid : %s n'est pas une clef publique\n", keyId);
+        return;
+    }
+
+    chiffrageBlocFichier(fileIn, fileOut, it->paireCle.pubKey);
+}
+
+static void uncrypt(const char *fileIn, const char *fileOut, const char *keyId, const liste_cles_t* listeCles) {
+    /// \brief dechiffre un fichier en utilisant la clef privee associee au keyId
+    if (listeCles == NULL || listeCles->nb_elem == 0) {
+        fprintf(stderr, "Aucune clef chargee dans le programme.\n");
+        return;
+    }
+
+    cles_t *it = listeCles->sentinelle->suivant;
+
+    while (it != listeCles->sentinelle && strcmp(it->keyId, keyId) != 0) {
+        it = it->suivant;
+    }
+
+    if (it == listeCles->sentinelle) {
+        fprintf(stderr, "Le keyid : %s n'existe pas\n", keyId);
+        return;
+    }
+
+    if (strcmp(it->type, "private") != 0) {
+        fprintf(stderr, "La clef associee au keyid : %s n'est pas une clef privee\n", keyId);
+        return;
+    }
+
+    dechiffrageBlocFichier(fileIn, fileOut, it->paireCle.privKey);
+}
+
+
+
 
 ///Fonction principale de l'interprète
 
