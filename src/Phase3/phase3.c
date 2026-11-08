@@ -152,9 +152,6 @@ static void uncrypt(const char *fileIn, const char *fileOut, const char *keyId, 
     dechiffrageBlocFichier(fileIn, fileOut, it->paireCle.privKey);
 }
 
-
-
-
 ///Fonction principale de l'interprète
 
 void interprete() {
@@ -188,7 +185,15 @@ void interprete() {
         if ((taille == 1 || taille == 2) && strcmp(tab_args[0], "listkeys") == 0) {
             if (taille == 1) listKeys(listeCles, NULL);
             else listKeys(listeCles, tab_args[1]);
-        } else if (taille == 2 && strcmp(tab_args[0], "rmkeys") == 0) rmkeys(listeCles, tab_args[1]);
+        } else if (taille == 2 && strcmp(tab_args[0], "rmkeys") == 0){
+            rmkeys(listeCles, tab_args[1]);
+        } else if (taille == 4 && strcmp(tab_args[0], "crypt") == 0) {
+            crypt(tab_args[1], tab_args[2], tab_args[3], listeCles);
+        } else if (taille == 4 && strcmp(tab_args[0], "uncrypt") == 0) {
+            uncrypt(tab_args[1], tab_args[2], tab_args[3], listeCles);
+        } else if (strcmp(tab_args[0], "quit") != 0) {
+            fprintf(stderr, "Commande invalide\n");
+        }
 
 
     } while (taille == 0 || strcmp(tab_args[0], "quit") != 0);
