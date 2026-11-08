@@ -1,7 +1,5 @@
 #include "phase3.h"
 
-FILE* logfp ;
-
 ///Structures de liste chainées
 
 typedef struct cles_s {
@@ -27,11 +25,33 @@ static liste_cles_t* creerListe () {
     return listeCles;
 }
 
+static cles_t* creerCleValeur(char* keyId, char* type,keyPair_t nouvellesCles) {
+    cles_t* ajout = malloc(sizeof(cles_t));
+    ajout->keyId = malloc(strlen(keyId) + 1);
+    ajout->type = malloc(strlen(type) + 1);
+
+    if (ajout->keyId == NULL || ajout->type == NULL) {
+        free(ajout->keyId);
+        free(ajout->type);
+        free(ajout);
+        return NULL;
+    }
+
+    strcpy(ajout->keyId, keyId);
+    strcpy(ajout->type, type);
+    ajout->paireCle = nouvellesCles;
+    ajout->precedent = NULL;
+    ajout->suivant = NULL;
+    return ajout;
+}
+
 static void libererListe(liste_cles_t* listeCle) {
     cles_t* e = listeCle->sentinelle->suivant;
 
     while (e != listeCle->sentinelle) {
         cles_t* tmp = e->suivant;
+        free(e->keyId);
+        free(e->type);
         free(e);
         e = tmp;
     }
@@ -100,6 +120,39 @@ static void rmkeys(liste_cles_t* listeCles, const char* keyId) {
 
 }
 
+static void newkeys(liste_cles_t* listeCles, char* keyId, char* type) {
+    if (strcmp(type, "crypt") != 0 && strcmp(type, "sign") != 0) {
+        fprintf(stdout, "Le type entré est invalide (type souhaités : \"crypt\" ou \"sign\").\n");
+        return;
+    }
+
+    cles_t *it;
+    for(it = listeCles->sentinelle->suivant; it != listeCles->sentinelle && strcmp(it->keyId, keyId) != 0; it = it->suivant);
+
+    if (it != listeCles->sentinelle) {
+        fprintf(stdout, "L'identificateur : %s existe déjà dans l'annuaire.\n", keyId);
+        return;
+    }
+
+    keyPair_t nouvellePaireCles;
+    genKeysRabin_GMP(&nouvellePaireCles.pubKey, &nouvellePaireCles.privKey, MAX_PRIME);
+    cles_t* nouvelleCle = creerCleValeur(keyId, type, nouvellePaireCles);
+
+    if (nouvelleCle == NULL) {
+        fprintf(stderr, "Erreur lors de la création de l'entrée d'annuaire.\n ");
+        return;
+    }
+
+    cles_t* tmp = it->precedent;
+    it->precedent = nouvelleCle;
+    nouvelleCle->suivant = it;
+    nouvelleCle->precedent = tmp;
+    tmp->suivant = nouvelleCle;
+    ++(listeCles->nb_elem);
+
+    fprintf(stdout, "Valeurs ajoutées à l'annuaire.\n");
+}
+
 static void crypt(const char *fileIn, const char *fileOut, const char *keyId, const liste_cles_t* listeCles) {
     /// \brief chiffre un fichier en utilisant la clef publique de la paire associee au keyId (type doit etre "crypt")
     if (listeCles == NULL || listeCles->nb_elem == 0) {
@@ -149,13 +202,13 @@ static void uncrypt(const char *fileIn, const char *fileOut, const char *keyId, 
         return;
     }
 
-    dechiffrageBlocFichier(fileIn, fileOut, it->paireCle.privKey);
+    dechiffrage_bloc_fichier(fileIn, fileOut, it->paireCle.privKey);
 }
 
 ///Fonction principale de l'interprète
 
 void interprete() {
-    char entree_usr [50];
+    char entree_usr [200];
     char* tab_args[4];
     char* arg;
     int taille;
@@ -166,7 +219,7 @@ void interprete() {
         printf("IT> ");
 
         //Récupération de l'entrée utilisateur
-        fgets(entree_usr, 25, stdin);
+        fgets(entree_usr, 200, stdin);
         char* position_newline = strchr(entree_usr, '\n');
         if (position_newline != NULL)
             *position_newline = '\0';
@@ -185,13 +238,14 @@ void interprete() {
         if ((taille == 1 || taille == 2) && strcmp(tab_args[0], "listkeys") == 0) {
             if (taille == 1) listKeys(listeCles, NULL);
             else listKeys(listeCles, tab_args[1]);
-        } else if (taille == 2 && strcmp(tab_args[0], "rmkeys") == 0){
-            rmkeys(listeCles, tab_args[1]);
-        } else if (taille == 4 && strcmp(tab_args[0], "crypt") == 0) {
+        }
+        else if (taille == 2 && strcmp(tab_args[0], "rmkeys") == 0)rmkeys(listeCles, tab_args[1]);
+        else if (taille == 3 && strcmp(tab_args[0], "newkeys") == 0) newkeys(listeCles, tab_args[1], tab_args[2]);
+        else if (taille == 4 && strcmp(tab_args[0], "crypt") == 0) {
             crypt(tab_args[1], tab_args[2], tab_args[3], listeCles);
         } else if (taille == 4 && strcmp(tab_args[0], "uncrypt") == 0) {
             uncrypt(tab_args[1], tab_args[2], tab_args[3], listeCles);
-        } else if (strcmp(tab_args[0], "quit") != 0) {
+        } else if (taille > 0 && strcmp(tab_args[0], "quit") != 0) {
             fprintf(stderr, "Commande invalide\n");
         }
 

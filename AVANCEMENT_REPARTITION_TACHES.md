@@ -41,7 +41,7 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
 		- [x] quit <mark>| **Raf - Terminé -** | </mark>
   		- [x] listkeys <mark>| **Raf - Terminé -** | </mark>
     	- [x] rmkeys <mark>| **Raf - Terminé -** | </mark>
-       	- [ ] newkeys <mark>| **Raf - En cours -** | </mark>
+       	- [ ] newkeys <mark>| **Raf - Terminé -** | </mark>
       	- [x] crypt <mark>| **Pierre - Terminé -** | </mark>
   		- [x] uncrypt <mark>| **Pierre - Terminé -**| </mark>
     	- [ ] bin-2b64 <mark>| **Pierre - En cours -**| </mark>
@@ -51,8 +51,8 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
       	- [ ] load <mark>| | </mark>
       	- [ ] show <mark>| | </mark>
 	- [ ] Gestion des clefs publiques des contacts de l’utilisateur (V2) : <mark>| | </mark>
-		- [ ] listcontacts <mark>| | </mark>
-  		- [ ] addcontact <mark>| | </mark>
+		- [x] listcontacts <mark>|**Raf - En cours -**| </mark>
+  		- [x] addcontact <mark>|**Raf - En cours -**| </mark>
     	- [ ] modifycontact <mark>| | </mark>
 		- [ ] addkeys <mark>| | </mark>
   		- [ ] rmcontact <mark>| | </mark>

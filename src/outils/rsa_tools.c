@@ -264,9 +264,7 @@ void genKeysRabin_GMP(rsaKey_t *pubKey,rsaKey_t *privKey,uint64_t max_prime){
     do {
         num1 = genereUintRabin(max_prime,&cpt1);
         num2 = genereUintRabin(max_prime,&cpt2);
-        fprintf(stdout,"num1 = %llu num2 = %llu cpt1 = %d cpt2 = %d\n",num1,num2,cpt1,cpt2);
         N = num1*num2;
-        fprintf(stdout,"%llu\n", N);
     } while (N <= UINT32_MAX);
 
     assert(num1 != num2);
