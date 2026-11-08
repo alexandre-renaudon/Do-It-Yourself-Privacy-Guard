@@ -17,11 +17,10 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 	- [x] chiffrer un bloc et déchiffrer un bloc chiffré, <mark>| **Raf - Terminé -** |</mark>
 	- [x] chiffrer un message par blocs depuis un fichier et écrire le chiffré dans un fichier, <mark>| **Raf - Terminé -** | </mark>
 	- [x] déchiffrer un message chiffré par blocs, depuis un fichier et écrire le résultat dans un fichier. <mark>| **Pierre - Terminé -** | </mark>
-	- [ ] définir une méthode pour envoyer par mail les clefs publiques à des correspondants : base 64, conversion en hexad´ecimal utf8, ou autre, faîtes un choix. Ce choix peut impliquer des 
-		fonctions suppl´ementaires de conversion. Echanger vos clefs publiques dans l’´equipe. <mark>|**Alex** | </mark>
+	- [ ] définir une méthode pour envoyer par mail les clefs publiques à des correspondants : base 64, conversion en hexad´ecimal utf8, ou autre, faîtes un choix. Ce choix peut impliquer des fonctions supplémentaires de conversion. Echanger vos clefs publiques dans l’´equipe. <mark>|**Alex** | </mark>
 - [ ] Tests des fonctions <mark>|**Alex** | </mark>
 
-- [ ] Une fonction qui convertit le chiffré en base64 et met le résultat dans un nouveau fichier. <mark>|**Pierre - En cours -** | </mark>
+- [x] Une fonction qui convertit le chiffré en base64 et met le résultat dans un nouveau fichier. <mark>|**Pierre - Terminé -** | </mark>
 - [ ] Test de la fonction <mark>|**Alex** | </mark>
 
 - [x] Une fonction qui convertit un fichier en base64 en binaire et met le résultat dans un nouveau fichier. <mark>| **Raf - Terminé -** | </mark>
@@ -44,8 +43,8 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
        	- [ ] newkeys <mark>| **Raf - En cours -** | </mark>
       	- [x] crypt <mark>| **Pierre - Terminé -** | </mark>
   		- [x] uncrypt <mark>| **Pierre - Terminé -**| </mark>
-    	- [ ] bin-2b64 <mark>| **Pierre - En cours -**| </mark>
-     	- [ ] b64-2bin <mark>| **Pierre - En cours -**| </mark>
+    	- [x] bin-2b64 <mark>| **Pierre - Terminé -**| </mark>
+     	- [x] b64-2bin <mark>| **Pierre - Terminé -**| </mark>
       	- [ ] save <mark>| | </mark>
       	- [ ] savepub <mark>| | </mark>
       	- [ ] load <mark>| | </mark>
