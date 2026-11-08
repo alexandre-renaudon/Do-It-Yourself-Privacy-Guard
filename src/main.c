@@ -4,5 +4,6 @@
 #include "./Phase3/phase3.h"
 
 int main() {
+    interprete();
     return 0;
 }

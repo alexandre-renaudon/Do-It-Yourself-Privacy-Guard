@@ -5,4 +5,6 @@
 
 //Prototypage des fonctions de l'interprète
 
+void interprete();
+
 #endif

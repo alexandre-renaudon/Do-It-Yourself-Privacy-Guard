@@ -18,4 +18,5 @@ void closeFile(FILE* f){
         fprintf( stderr, "Erreur durant la fermeture du fichier");
         exit(2);
     }
+    f = NULL;
 }

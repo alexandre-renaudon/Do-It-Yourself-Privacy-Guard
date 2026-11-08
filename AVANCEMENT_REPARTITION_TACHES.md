@@ -38,7 +38,7 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
 
 - [ ] Création de l'interprète de commandes: 
 	- [ ] Gestion des clefs de chiffrement de l’utilisateur (V1.1) : 
-		- [ ] quit <mark>| **Raf - En cours -** | </mark>
+		- [x] quit <mark>| **Raf - Terminé -** | </mark>
   		- [ ] listkeys <mark>| **Raf - En cours -** | </mark>
     	- [ ] rmkeys <mark>| | </mark>
        	- [ ] newkeys <mark>| | </mark>
