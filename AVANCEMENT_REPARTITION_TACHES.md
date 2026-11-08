@@ -21,7 +21,7 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 		fonctions suppl´ementaires de conversion. Echanger vos clefs publiques dans l’´equipe. <mark>|**Alex** | </mark>
 - [ ] Tests des fonctions <mark>|**Alex** | </mark>
 
-- [ ] Une fonction qui convertit le chiffré en base64 et met le résultat dans un nouveau fichier. <mark>|**Alex** | </mark>
+- [ ] Une fonction qui convertit le chiffré en base64 et met le résultat dans un nouveau fichier. <mark>|**Pierre - En cours -** | </mark>
 - [ ] Test de la fonction <mark>|**Alex** | </mark>
 
 - [x] Une fonction qui convertit un fichier en base64 en binaire et met le résultat dans un nouveau fichier. <mark>| **Raf - Terminé -** | </mark>
@@ -44,8 +44,8 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
        	- [ ] newkeys <mark>| **Raf - En cours -** | </mark>
       	- [x] crypt <mark>| **Pierre - Terminé -** | </mark>
   		- [x] uncrypt <mark>| **Pierre - Terminé -**| </mark>
-    	- [ ] bin-2b64 <mark>| | </mark>
-     	- [ ] b64-2bin <mark>| | </mark>
+    	- [ ] bin-2b64 <mark>| **Pierre - En cours -**| </mark>
+     	- [ ] b64-2bin <mark>| **Pierre - En cours -**| </mark>
       	- [ ] save <mark>| | </mark>
       	- [ ] savepub <mark>| | </mark>
       	- [ ] load <mark>| | </mark>
