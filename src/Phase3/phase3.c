@@ -101,9 +101,9 @@ static void rmkeys(liste_cles_t* listeCles, const char* keyId) {
 }
 
 static void crypt(const char *fileIn, const char *fileOut, const char *keyId, const liste_cles_t* listeCles) {
-    /// \brief chiffre un fichier en utilisant la clé publique associée au keyId
+    /// \brief chiffre un fichier en utilisant la clef publique de la paire associee au keyId (type doit etre "crypt")
     if (listeCles == NULL || listeCles->nb_elem == 0) {
-        fprintf(stderr, "Aucune clef chargee dans le programme.\n");
+        fprintf(stderr, "Aucune clé chargée dans le programme.\n");
         return;
     }
 
@@ -118,8 +118,8 @@ static void crypt(const char *fileIn, const char *fileOut, const char *keyId, co
         return;
     }
 
-    if (strcmp(it->type, "public") != 0) {
-        fprintf(stderr, "La clef associee au keyid : %s n'est pas une clef publique\n", keyId);
+    if (strcmp(it->type, "crypt") != 0) {
+        fprintf(stderr, "La clef associée au keyid : %s n'est pas de type 'crypt'\n", keyId);
         return;
     }
 
@@ -127,9 +127,9 @@ static void crypt(const char *fileIn, const char *fileOut, const char *keyId, co
 }
 
 static void uncrypt(const char *fileIn, const char *fileOut, const char *keyId, const liste_cles_t* listeCles) {
-    /// \brief dechiffre un fichier en utilisant la clef privee associee au keyId
+    /// \brief dechiffre un fichier en utilisant la clef privee de la paire associee au keyId (type doit être "crypt")
     if (listeCles == NULL || listeCles->nb_elem == 0) {
-        fprintf(stderr, "Aucune clef chargee dans le programme.\n");
+        fprintf(stderr, "Aucune clé chargée dans le programme.\n");
         return;
     }
 
@@ -144,8 +144,8 @@ static void uncrypt(const char *fileIn, const char *fileOut, const char *keyId, 
         return;
     }
 
-    if (strcmp(it->type, "private") != 0) {
-        fprintf(stderr, "La clef associee au keyid : %s n'est pas une clef privee\n", keyId);
+    if (strcmp(it->type, "crypt") != 0) {
+        fprintf(stderr, "La clef associée au keyid : %s n'est pas de type 'crypt'\n", keyId);
         return;
     }
 
