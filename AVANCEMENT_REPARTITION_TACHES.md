@@ -40,9 +40,9 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
 	- [ ] Gestion des clefs de chiffrement de l’utilisateur (V1.1) : 
 		- [x] quit <mark>| **Raf - Terminé -** | </mark>
   		- [x] listkeys <mark>| **Raf - Terminé -** | </mark>
-    	- [ ] rmkeys <mark>| **Raf - En cours -** | </mark>
+    	- [x] rmkeys <mark>| **Raf - Terminé -** | </mark>
        	- [ ] newkeys <mark>| **Raf - En cours -** | </mark>
-      	- [ ] crypt <mark>| | </mark>
+      	- [ ] crypt <mark>| **Raf - En cours -** | </mark>
   		- [ ] uncrypt <mark>| | </mark>
     	- [ ] bin-2b64 <mark>| | </mark>
      	- [ ] b64-2bin <mark>| | </mark>
