@@ -12,6 +12,7 @@
 #include <time.h>
 #include <stdint.h> // uintX_t et la suite
 #include <gmp.h>
+#include <assert.h>
 
 #define BLOCK_SIZE 4 // en octets
 #define MAX_PRIME UINT32_MAX// UINT64_MAX est trop grand sans GMP
@@ -27,7 +28,7 @@ extern FILE * logfp;
 /* Type of a block of data */
 typedef uint8_t block_t[BLOCK_SIZE]; // une case par octet
 
-typedef struct tabUint64_s{
+typedef struct tabUint64_s {
  	uint64_t * uint64array;
  	int dim;
 } tabUint64_t;

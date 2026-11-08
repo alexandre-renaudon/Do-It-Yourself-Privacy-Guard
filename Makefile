@@ -56,13 +56,13 @@ phase2 : $(OBJ_PHASE2) $(BINDIR) $(FILEDIR) $(LOGDIR)
 $(OBJDIR)/%.o : $(SRCDIR)/outils/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS)
 	
-$(OBJDIR)/%.o : $(SRCDIR)/phase1/%.c | $(OBJDIR)
+$(OBJDIR)/%.o : $(SRCDIR)/Phase1/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS)
 	
-$(OBJDIR)/%.o : $(SRCDIR)/phase2/%.c | $(OBJDIR)
+$(OBJDIR)/%.o : $(SRCDIR)/Phase2/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS) 
 	
-$(OBJDIR)/%.o : $(SRCDIR)/phase3/%.c | $(OBJDIR)
+$(OBJDIR)/%.o : $(SRCDIR)/Phase3/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS) 
 	
 $(OBJDIR)/%.o : $(TESTDIR)/%.c | $(OBJDIR)

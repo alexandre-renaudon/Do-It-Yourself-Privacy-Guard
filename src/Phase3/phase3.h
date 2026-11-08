@@ -3,7 +3,7 @@
 
 #include "../Phase2/phase2.h"
 
-//Prototypage des fonctions de l'interprète
+//Prototypage des fonctions de l'interprete
 
 void interprete();
 
