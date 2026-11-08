@@ -152,6 +152,32 @@ static void uncrypt(const char *fileIn, const char *fileOut, const char *keyId, 
     dechiffrageBlocFichier(fileIn, fileOut, it->paireCle.privKey);
 }
 
+static void bin2b64(const char *fileIn, const char *fileOut) {
+    /// \brief Commande 'bin-2b64' : convertit un fichier binaire en fichier Base64
+    if (fileIn == NULL || fileOut == NULL) {
+        fprintf(stderr, "Erreur : Fichiers d'entrée et de sortie requis.\n");
+        return;
+    }
+
+    // Appel de votre fonction de conversion
+    conversion_binaire_chiffre_vers_base64(fileIn, fileOut);
+    
+    fprintf(stdout, "Conversion du fichier binaire '%s' vers Base64 '%s' effectuée.\n", fileIn, fileOut);
+}
+
+static void b642bin(const char *fileIn, const char *fileOut) {
+    /// \brief Commande 'b64-2bin' : convertit un fichier Base64 en fichier binaire
+    if (fileIn == NULL || fileOut == NULL) {
+        fprintf(stderr, "Erreur : Fichiers d'entrée et de sortie requis.\n");
+        return;
+    }
+
+    // Appel de votre fonction de conversion
+    conversion_base64_vers_binaire_chiffre(fileIn, fileOut);
+    
+    fprintf(stdout, "Conversion du fichier Base64 '%s' vers binaire '%s' effectuée.\n", fileIn, fileOut);
+}
+
 ///Fonction principale de l'interprète
 
 void interprete() {
@@ -191,6 +217,10 @@ void interprete() {
             crypt(tab_args[1], tab_args[2], tab_args[3], listeCles);
         } else if (taille == 4 && strcmp(tab_args[0], "uncrypt") == 0) {
             uncrypt(tab_args[1], tab_args[2], tab_args[3], listeCles);
+        } else if (taille == 3 && strcmp(tab_args[0], "bin-2b64") == 0) {
+            bin2b64(tab_args[1], tab_args[2]);
+        } else if (taille == 3 && strcmp(tab_args[0], "b64-2bin") == 0) {
+            b642bin(tab_args[1], tab_args[2]);
         } else if (strcmp(tab_args[0], "quit") != 0) {
             fprintf(stderr, "Commande invalide\n");
         }
