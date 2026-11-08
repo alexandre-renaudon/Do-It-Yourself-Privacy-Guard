@@ -21,9 +21,10 @@ uint64_t chiffrerBloc(uint8_t *bloc, rsaKey_t pubKey);
 void dechiffrerBloc(uint64_t intChiffre, uint8_t *blocDechiffre, rsaKey_t privKey);
 void chiffrageBlocFichier (const char *fichierEntree, const char *fichierSortie, rsaKey_t pubKey);
 void dechiffrage_bloc_fichier (const char *fichierEntree, const char *fichierSortie, rsaKey_t privKey);
-/// Fonctions de conversion et d'echange des cles publiques
 void sauvegarder_cle_publique_base64(rsaKey_t pubKey, const char *fichierSortie);
 void charger_cle_publique_base64(const char *fichierEntree, rsaKey_t *pubKey);
+void conversion_binaire_chiffre_vers_base64(const char *fichierEntree, const char *fichierSortie);
+void conversion_base64_vers_binaire_chiffre(const char *fichierBase64, const char *fichierSortie);
 
 
 #endif // PHASE2_H_INCLUDED

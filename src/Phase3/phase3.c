@@ -1,6 +1,6 @@
 #include "phase3.h"
 
-///Structures de liste chainées
+///Structures de liste chainées pour gérer les clés de l'annuaire
 
 typedef struct cles_s {
     char* keyId;
@@ -15,9 +15,27 @@ typedef struct liste_cles_s {
     unsigned int nb_elem;
 }liste_cles_t;
 
-///Fonctions sur liste
+///Structures de liste chainées pour gérer les contacts dans l'annuaire
 
-static liste_cles_t* creerListe () {
+typedef struct contact_s {
+    char* id;
+    char* nom;
+    char* prenom;
+    char* commentaire;
+    liste_cles_t* listeCles;
+    struct contact_s* suivant;
+    struct contact_s* precedent;
+}contact_t;
+
+typedef struct liste_contact_s {
+    int nb_contacts;
+    contact_t* sentinelle;
+}liste_contact_t;
+
+
+///Fonctions sur les listes des clés de l'annuaire
+
+static liste_cles_t* creerListeCles () {
     liste_cles_t* listeCles = malloc(sizeof(liste_cles_t));
     listeCles->sentinelle = malloc(sizeof(cles_t));
     listeCles->sentinelle->suivant = listeCles->sentinelle->precedent = listeCles->sentinelle;
@@ -45,7 +63,7 @@ static cles_t* creerCleValeur(char* keyId, char* type,keyPair_t nouvellesCles) {
     return ajout;
 }
 
-static void libererListe(liste_cles_t* listeCle) {
+static void libererListeCle(liste_cles_t* listeCle) {
     cles_t* e = listeCle->sentinelle->suivant;
 
     while (e != listeCle->sentinelle) {
@@ -61,6 +79,43 @@ static void libererListe(liste_cles_t* listeCle) {
     listeCle = NULL;
 }
 
+///Fonctions sur les listes des contacts
+
+static liste_contact_t* creerListeContacts () {
+    liste_contact_t* listeContacts = malloc(sizeof(liste_contact_t));
+    listeContacts->sentinelle = malloc(sizeof(contact_t));
+    listeContacts->sentinelle->suivant = listeContacts->sentinelle->precedent = listeContacts->sentinelle;
+    listeContacts->nb_contacts = 0;
+    return listeContacts;
+}
+
+static void libererListeContacts(liste_contact_t* listeContacts) {
+    contact_t* e = listeContacts->sentinelle->suivant;
+
+    while (e != listeContacts->sentinelle) {
+        contact_t* tmp = e->suivant;
+        free(e->id);
+        free(e->nom);
+        free(e->prenom);
+        libererListeCle(e->listeCles);
+        free(e);
+        e = tmp;
+    }
+
+    free(listeContacts->sentinelle);
+    free(listeContacts);
+    listeContacts = NULL;
+}
+
+
+///Fonction affichage de liste de clés d'un contact
+
+static void affichageListeCles(const liste_cles_t* listeCles) {
+    for (cles_t *it = listeCles->sentinelle->suivant; it != listeCles->sentinelle; it = it->suivant) {
+            fprintf(stdout, "keyid : %s | type : %s\n", it->keyId, it->type);
+    }
+}
+
 ///Fonction sur les commandes user
 
 static void listKeys(const liste_cles_t* listeCles, const char* keyId) {
@@ -72,10 +127,7 @@ static void listKeys(const liste_cles_t* listeCles, const char* keyId) {
     unsigned int i = 0;
 
     if (keyId == NULL) {
-        for (cles_t *it = listeCles->sentinelle->suivant; i < listeCles->nb_elem; it = it->suivant) {
-            fprintf(stdout, "keyid : %s | type : %s\n", it->keyId, it->type);
-            ++i;
-        }
+        affichageListeCles(listeCles);
         return;
     }
 
@@ -231,6 +283,87 @@ static void b642bin(const char *fileIn, const char *fileOut) {
     fprintf(stdout, "Conversion du fichier Base64 '%s' vers binaire '%s' effectuée.\n", fileIn, fileOut);
 }
 
+///Fonction des commandes sur les contacts
+
+static void listcontacts (liste_contact_t* listeContacts, const char* id, const char* nom) {
+    if (listeContacts == NULL || listeContacts->nb_contacts == 0) {
+        fprintf(stdout, "Liste des contacts vide.\n");
+        return;
+    }
+
+    if (id == NULL && nom == NULL) {
+        for (contact_t* it = listeContacts->sentinelle->suivant; it != listeContacts->sentinelle; it = it->suivant) {
+            fprintf(stdout, "id : %s | nom : %s | prenom : %s \nclés : ", it->id, it->nom, it->prenom);
+            if (it->listeCles != NULL && it->listeCles->nb_elem != 0) affichageListeCles(it->listeCles);
+            else fprintf(stdout, "aucune\n");
+        }
+        return;
+    }
+
+    int i = 0;
+    ///On part du principe que s'il n'y a qu'un seul paramètre, ça peut soit être un nom ou un id sans distinction (on fera la recherche sur les 2)
+    if (nom == NULL) {
+
+        for (contact_t* it = listeContacts->sentinelle->suivant; it != listeContacts->sentinelle; it = it->suivant) {
+            if (strcmp(it->id, id) == 0 || strcmp(it->nom, id) == 0) {
+                fprintf(stdout, "id : %s | nom : %s | prenom : %s \nclés : ", it->id, it->nom, it->prenom);
+                if (it->listeCles != NULL && it->listeCles->nb_elem != 0) affichageListeCles(it->listeCles);
+                else fprintf(stdout, "aucune\n");
+                ++i;
+            }
+        }
+        if (i == 0) printf("Le contact recherché n'existe pas.\n");
+        return;
+    }
+
+    for (contact_t* it = listeContacts->sentinelle->suivant; it != listeContacts->sentinelle; it = it->suivant) {
+        if (strcmp(it->id, id) == 0 || strcmp(it->nom, nom) == 0) {
+            fprintf(stdout, "id : %s | nom : %s | prenom : %s \nclés : ", it->id, it->nom, it->prenom);
+            if (it->listeCles != NULL && it->listeCles->nb_elem != 0) affichageListeCles(it->listeCles);
+            else fprintf(stdout, "aucune\n");
+            ++i;
+        }
+    }
+    if (i == 0) printf("Le contact recherché n'existe pas.\n");
+
+}
+
+static void addcontacts (liste_contact_t* listeContacts, char* id) {
+    contact_t* it;
+    for(it = listeContacts->sentinelle->suivant; it != listeContacts->sentinelle && strcmp(it->id, id) != 0; it = it->suivant);
+    if (it != listeContacts->sentinelle) {
+        fprintf(stdout, "Id de contact déjà existant dans l'annuaire.\n");
+        return;
+    }
+
+    contact_t* nouveauContact = calloc(1, sizeof(contact_t));
+    nouveauContact->id = malloc(strlen(id)+1);
+    strcpy(nouveauContact->id, id);
+    nouveauContact->listeCles = creerListeCles();
+    nouveauContact->nom = malloc(21 * sizeof(char));
+    nouveauContact->prenom = malloc(21 * sizeof(char));
+    nouveauContact->commentaire = malloc(21 * sizeof(char));
+
+    printf("==========Menu de Saisie==========\n");
+    printf("Entrez le nom du contact (20 caractères max): ");
+    scanf("%20s", nouveauContact->nom);
+    while (getchar() != '\n');
+
+    printf("Entrez le prénom du contact (20 caractères max): ");
+    scanf("%20s", nouveauContact->prenom);
+    while (getchar() != '\n');
+
+    printf("Ajouter un commentaire (20 caractères max): ");
+    scanf("%20s", nouveauContact->prenom);
+    while (getchar() != '\n');
+
+    nouveauContact->precedent = listeContacts->sentinelle->precedent;
+    nouveauContact->suivant = listeContacts->sentinelle;
+    nouveauContact->precedent->suivant = nouveauContact;
+    listeContacts->sentinelle->precedent = nouveauContact;
+    ++(listeContacts->nb_contacts);
+}
+
 ///Fonction principale de l'interprète
 
 void interprete() {
@@ -238,7 +371,8 @@ void interprete() {
     char* tab_args[4];
     char* arg;
     int taille;
-    liste_cles_t* listeCles = creerListe();
+    liste_cles_t* listeCles = creerListeCles();
+    liste_contact_t* listeContacts = creerListeContacts();
 
     do {
         taille = 0;
@@ -265,7 +399,7 @@ void interprete() {
             if (taille == 1) listKeys(listeCles, NULL);
             else listKeys(listeCles, tab_args[1]);
         }
-        else if (taille == 2 && strcmp(tab_args[0], "rmkeys") == 0)rmkeys(listeCles, tab_args[1]);
+        else if (taille == 2 && strcmp(tab_args[0], "rmkeys") == 0) rmkeys(listeCles, tab_args[1]);
         else if (taille == 3 && strcmp(tab_args[0], "newkeys") == 0) newkeys(listeCles, tab_args[1], tab_args[2]);
         else if (taille == 4 && strcmp(tab_args[0], "crypt") == 0) {
             crypt(tab_args[1], tab_args[2], tab_args[3], listeCles);
@@ -275,12 +409,18 @@ void interprete() {
             bin2b64(tab_args[1], tab_args[2]);
         } else if (taille == 3 && strcmp(tab_args[0], "b64-2bin") == 0) {
             b642bin(tab_args[1], tab_args[2]);
-        } else if (taille > 0 && strcmp(tab_args[0], "quit") != 0) {
+        } else if (taille > 0 && taille < 4 && strcmp(tab_args[0], "listcontacts") == 0) {
+            if (taille == 1) listcontacts(listeContacts, NULL, NULL);
+            else if (taille == 2) listcontacts(listeContacts, tab_args[1], NULL);
+            else listcontacts(listeContacts, tab_args[1], tab_args[2]);
+        } else if (taille == 2 && strcmp(tab_args[0], "addcontact") == 0) addcontacts(listeContacts, tab_args[1]);
+        else if (taille > 0 && strcmp(tab_args[0], "quit") != 0) {
             fprintf(stderr, "Commande invalide\n");
         }
     } while (taille == 0 || strcmp(tab_args[0], "quit") != 0);
 
     printf("Fermeture du programme...\n");
 
-    libererListe(listeCles);
+    libererListeCle(listeCles);
+    libererListeContacts(listeContacts);
 }
