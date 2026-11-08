@@ -39,9 +39,9 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
 - [ ] Création de l'interprète de commandes: 
 	- [ ] Gestion des clefs de chiffrement de l’utilisateur (V1.1) : 
 		- [x] quit <mark>| **Raf - Terminé -** | </mark>
-  		- [ ] listkeys <mark>| **Raf - En cours -** | </mark>
-    	- [ ] rmkeys <mark>| | </mark>
-       	- [ ] newkeys <mark>| | </mark>
+  		- [x] listkeys <mark>| **Raf - Terminé -** | </mark>
+    	- [ ] rmkeys <mark>| **Raf - En cours -** | </mark>
+       	- [ ] newkeys <mark>| **Raf - En cours -** | </mark>
       	- [ ] crypt <mark>| | </mark>
   		- [ ] uncrypt <mark>| | </mark>
     	- [ ] bin-2b64 <mark>| | </mark>
