@@ -29,20 +29,44 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 
 ### Phase 3
 
-- [x] Mettre à jour le Makefile pour la phase 3 <mark>| **Raf - Terminé - ** |</mark>
+- [x] Mettre à jour le Makefile pour la phase 3 <mark>| **Raf - Terminé -** |</mark>
 
-- [x] Créer un fichier phase3.c pour les fonctions de l'interprète, qui sera appelé dans main.c qui correspondra à notre programme principal <mark>| **Raf - Terminé - ** |</mark>
+- [x] Créer un fichier phase3.c pour les fonctions de l'interprète, qui sera appelé dans main.c qui correspondra à notre programme principal <mark>| **Raf - Terminé -** |</mark>
+
+Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le pdf interprète, qui liste les différentes fonctions à 
+écrire et utiliser (ex : listkeys [<keyid>] : liste l’ensemble des clefs présentes en donnant leur identificateur et leur type => implémenter la fonction dans phase3.c, et l'appeler dans la fonction de l'interprète en fonction de ce que l'user entre comme commande). 
 
 - [ ] Création de l'interprète de commandes: 
-	- [ ] Gestion des clefs de chiffrement de l’utilisateur <mark>| **Raf - En cours -** | </mark>
-	- [ ] Gestion des clefs de signature de l’utilisateur <mark>| | </mark>
-	- [ ] Gestion des clefs publiques des contacts de l’utilisateur <mark>| | </mark>
-	
-- [ ] (Optionnel si on a du temps, à faire sur les phases 1 et 2) Gérer tous les cas d'erreurs possibles de fread, fwrite avec affichage de l'erreur, annulation de l'éxécution de la fct en cours sans couper le pgrm
+	- [ ] Gestion des clefs de chiffrement de l’utilisateur (V1.1) : 
+		- [ ] quit <mark>| **Raf - En cours -** | </mark>
+  		- [ ] listkeys <mark>| **Raf - En cours -** | </mark>
+    	- [ ] rmkeys <mark>| | </mark>
+       	- [ ] newkeys <mark>| | </mark>
+      	- [ ] crypt <mark>| | </mark>
+  		- [ ] uncrypt <mark>| | </mark>
+    	- [ ] bin-2b64 <mark>| | </mark>
+     	- [ ] b64-2bin <mark>| | </mark>
+      	- [ ] save <mark>| | </mark>
+      	- [ ] savepub <mark>| | </mark>
+      	- [ ] load <mark>| | </mark>
+      	- [ ] show <mark>| | </mark>
+	- [ ] Gestion des clefs publiques des contacts de l’utilisateur (V2) : <mark>| | </mark>
+		- [ ] listcontacts <mark>| | </mark>
+  		- [ ] addcontact <mark>| | </mark>
+    	- [ ] modifycontact <mark>| | </mark>
+		- [ ] addkeys <mark>| | </mark>
+  		- [ ] rmcontact <mark>| | </mark>
+    	- [ ] rmkeys (étendre la fonction écrite dans le 1.1) <mark>| | </mark>
+     	- [ ] save, load, show (étendre la fonction écrite dans le 1.1) <mark>| | </mark>
+		
+- [ ] (Optionnel si on a du temps, à faire sur les phases 1 et 2) Gérer tous les cas d'erreurs possibles de fread, fwrite avec affichage de l'erreur, annulation de l'éxécution de la fct en cours sans couper le pgrm <mark>|  | </mark>
 
 ### Phase 4
 
 En attente
+
+- [ ] Gestion de l'interprète de commande :
+	- [ ] Gestion des clefs de signature de l’utilisateur (V1.2) <mark>| | </mark>
 
 ### Phase 5
 	
