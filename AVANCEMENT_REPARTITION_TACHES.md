@@ -45,10 +45,10 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
   		- [x] uncrypt <mark>| **Pierre - Terminé -**| </mark>
     	- [x] bin-2b64 <mark>| **Pierre - Terminé -**| </mark>
      	- [x] b64-2bin <mark>| **Pierre - Terminé -**| </mark>
-      	- [ ] save <mark>| | </mark>
-      	- [ ] savepub <mark>| | </mark>
-      	- [ ] load <mark>| | </mark>
-      	- [ ] show <mark>| | </mark>
+      	- [ ] save <mark>| **Alex** | </mark>
+      	- [ ] savepub <mark>| **Alex** | </mark>
+      	- [ ] load <mark>| **Alex** | </mark>
+      	- [ ] show <mark>| **Alex** | </mark>
 	- [ ] Gestion des clefs publiques des contacts de l’utilisateur (V2) : <mark>| | </mark>
 		- [ ] listcontacts <mark>| | </mark>
   		- [ ] addcontact <mark>| | </mark>
