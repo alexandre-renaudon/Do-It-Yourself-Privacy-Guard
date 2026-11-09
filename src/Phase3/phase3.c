@@ -283,6 +283,7 @@ static void b642bin(const char *fileIn, const char *fileOut) {
     fprintf(stdout, "Conversion du fichier Base64 '%s' vers binaire '%s' effectuée.\n", fileIn, fileOut);
 }
 
+
 ///Fonction des commandes sur les contacts
 
 static void listcontacts (liste_contact_t* listeContacts, const char* id, const char* nom) {
@@ -364,6 +365,226 @@ static void addcontacts (liste_contact_t* listeContacts, char* id) {
     ++(listeContacts->nb_contacts);
 }
 
+static void save(const liste_cles_t *listeCles, const char *fichierSortie)
+{
+    if (listeCles == NULL)
+    {
+        fprintf(stderr, "Liste de clefs invalide.\n");
+        return;
+    }
+
+    FILE *sortie = openFile(fichierSortie, "w");
+
+    cles_t *it = listeCles->sentinelle->suivant;
+
+    while (it != listeCles->sentinelle)
+    {
+        fprintf(sortie, "%s %s %016lx %016lx %016lx %016lx\n", it->keyId, it->type, it->paireCle.pubKey.E, it->paireCle.pubKey.N, it->paireCle.privKey.E, it->paireCle.privKey.N);
+        it = it->suivant;
+    }
+
+    closeFile(sortie);
+
+    printf("Sauvegarde effectuee dans '%s'.\n", fichierSortie);
+}
+
+static void savepub(const liste_cles_t *listeCles, const char *keyId, const char *fichierSortie)
+{
+    if (listeCles == NULL || listeCles->nb_elem == 0)
+    {
+        fprintf(stderr, "Aucune clef chargee dans le programme.\n");
+        return;
+    }
+
+    cles_t *it = listeCles->sentinelle->suivant;
+
+    while (it != listeCles->sentinelle &&
+           strcmp(it->keyId, keyId) != 0)
+    {
+        it = it->suivant;
+    }
+
+    if (it == listeCles->sentinelle)
+    {
+        fprintf(stderr, "Le keyid : %s n'existe pas\n", keyId);
+        return;
+    }
+
+    sauvegarder_cle_publique_base64(
+        it->paireCle.pubKey,
+        fichierSortie
+    );
+
+    printf("Cle publique '%s' sauvegardee dans '%s'.\n",
+           keyId,
+           fichierSortie);
+}
+
+static void show(const liste_cles_t *listeCles, const char *keyId, const char *option1, const char *option2)
+{
+    if (listeCles == NULL || listeCles->nb_elem == 0)
+    {
+        fprintf(stderr, "Aucune clef chargee dans le programme.\n");
+        return;
+    }
+
+    cles_t *it = listeCles->sentinelle->suivant;
+
+    /* Recherche du keyId */
+    while (it != listeCles->sentinelle &&
+           strcmp(it->keyId, keyId) != 0)
+    {
+        it = it->suivant;
+    }
+
+    /* Cle inexistante */
+    if (it == listeCles->sentinelle)
+    {
+        fprintf(stderr, "Le keyid : %s n'existe pas\n", keyId);
+        return;
+    }
+
+    /*
+     * Sans option :
+     * show <keyid>
+     * => affiche publique + privee
+     */
+    if (option1 == NULL)
+    {
+        printf("KeyId : %s | Type : %s\n", it->keyId, it->type);
+
+        printf("Cle publique : E = %016lx | N = %016lx\n",
+               it->paireCle.pubKey.E,
+               it->paireCle.pubKey.N);
+
+        printf("Cle privee   : E = %016lx | N = %016lx\n",
+               it->paireCle.privKey.E,
+               it->paireCle.privKey.N);
+
+        return;
+    }
+
+    int afficherPub = 0;
+    int afficherPriv = 0;
+
+    /* Première option */
+    if (strcmp(option1, "pub") == 0)
+    {
+        afficherPub = 1;
+    }
+    else if (strcmp(option1, "priv") == 0)
+    {
+        afficherPriv = 1;
+    }
+    else
+    {
+        fprintf(stderr, "Option invalide : %s\n", option1);
+        return;
+    }
+
+    /* Deuxième option éventuelle */
+    if (option2 != NULL)
+    {
+        if (strcmp(option2, "pub") == 0)
+        {
+            afficherPub = 1;
+        }
+        else if (strcmp(option2, "priv") == 0)
+        {
+            afficherPriv = 1;
+        }
+        else
+        {
+            fprintf(stderr, "Option invalide : %s\n", option2);
+            return;
+        }
+    }
+
+    printf("KeyId : %s | Type : %s\n", it->keyId, it->type);
+
+    if (afficherPub)
+    {
+        printf("Cle publique : E = %016lx | N = %016lx\n",
+               it->paireCle.pubKey.E,
+               it->paireCle.pubKey.N);
+    }
+
+    if (afficherPriv)
+    {
+        printf("Cle privee   : E = %016lx | N = %016lx\n",
+               it->paireCle.privKey.E,
+               it->paireCle.privKey.N);
+    }
+}
+
+static void load(liste_cles_t *listeCles, const char *fichierEntree)
+{
+    if (listeCles == NULL)
+    {
+        fprintf(stderr, "Liste de clefs invalide.\n");
+        return;
+    }
+    
+    FILE *entree = openFile(fichierEntree, "r");
+
+    char keyId[100];
+    char type[20];
+
+    uint64_t pubE;
+    uint64_t pubN;
+    uint64_t privE;
+    uint64_t privN;
+
+    while (fscanf(entree, "%99s %19s %lx %lx %lx %lx", keyId, type, &pubE, &pubN, &privE, &privN) == 6)
+    {
+        cles_t *nouvelleCle = malloc(sizeof(cles_t));
+
+        if (nouvelleCle == NULL)
+        {
+            fprintf(stderr, "Erreur malloc lors du chargement des clefs.\n");
+            closeFile(entree);
+            return;
+        }
+
+        nouvelleCle->keyId = malloc(strlen(keyId) + 1);
+        nouvelleCle->type = malloc(strlen(type) + 1);
+
+        if (nouvelleCle->keyId == NULL || nouvelleCle->type == NULL)
+        {
+            fprintf(stderr, "Erreur malloc lors du chargement des clefs.\n");
+
+            free(nouvelleCle->keyId);
+            free(nouvelleCle->type);
+            free(nouvelleCle);
+
+            closeFile(entree);
+            return;
+        }
+
+        strcpy(nouvelleCle->keyId, keyId);
+        strcpy(nouvelleCle->type, type);
+
+        nouvelleCle->paireCle.pubKey.E = pubE;
+        nouvelleCle->paireCle.pubKey.N = pubN;
+
+        nouvelleCle->paireCle.privKey.E = privE;
+        nouvelleCle->paireCle.privKey.N = privN;
+
+        /* Ajout à la fin de la liste */
+        nouvelleCle->precedent = listeCles->sentinelle->precedent;
+        nouvelleCle->suivant = listeCles->sentinelle;
+
+        listeCles->sentinelle->precedent->suivant = nouvelleCle;
+        listeCles->sentinelle->precedent = nouvelleCle;
+
+        listeCles->nb_elem++;
+    }
+
+    closeFile(entree);
+
+    printf("Chargement effectue depuis '%s'.\n", fichierEntree);
+}
+
 ///Fonction principale de l'interprète
 
 void interprete() {
@@ -414,7 +635,19 @@ void interprete() {
             else if (taille == 2) listcontacts(listeContacts, tab_args[1], NULL);
             else listcontacts(listeContacts, tab_args[1], tab_args[2]);
         } else if (taille == 2 && strcmp(tab_args[0], "addcontact") == 0) addcontacts(listeContacts, tab_args[1]);
-        else if (taille > 0 && strcmp(tab_args[0], "quit") != 0) {
+            else if ((taille == 1 || taille == 2) && strcmp(tab_args[0], "save") == 0) {
+            if (taille == 1) save(listeCles, "cles.save");
+            else save(listeCles, tab_args[1]);
+        } else if (taille == 3 && strcmp(tab_args[0], "savepub") == 0) {
+            savepub(listeCles, tab_args[1], tab_args[2]);
+        } else if ((taille == 1 || taille == 2) && strcmp(tab_args[0], "load") == 0) {
+            if (taille == 1) load(listeCles, "cles.save");
+            else load(listeCles, tab_args[1]);
+        } else if ((taille >= 2 && taille <= 4) && strcmp(tab_args[0], "show") == 0) {
+            if (taille == 2) show(listeCles, tab_args[1], NULL, NULL);
+            else if (taille == 3) show(listeCles, tab_args[1], tab_args[2], NULL);
+            else show(listeCles, tab_args[1], tab_args[2], tab_args[3]);
+        } else if (strcmp(tab_args[0], "quit") != 0) {
             fprintf(stderr, "Commande invalide\n");
         }
     } while (taille == 0 || strcmp(tab_args[0], "quit") != 0);
@@ -424,3 +657,4 @@ void interprete() {
     libererListeCle(listeCles);
     libererListeContacts(listeContacts);
 }
+
