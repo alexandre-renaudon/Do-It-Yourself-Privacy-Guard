@@ -41,22 +41,21 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
        	- [x] newkeys <mark>| **Raf - Terminé -** | </mark>
       	- [x] crypt <mark>| **Pierre - Terminé -** | </mark>
   		- [x] uncrypt <mark>| **Pierre - Terminé -**| </mark>
-    	- [x] bin-2b64 <mark>| **Pierre - Terminé -**| </mark>
+        	- [x] bin-2b64 <mark>| **Pierre - Terminé -**| </mark>
      	- [x] b64-2bin <mark>| **Pierre - Terminé -**| </mark>
       	- [x] save <mark>| **Alex - Terminé** | </mark>
       	- [x] savepub <mark>| **Alex - Terminé** | </mark>
       	- [x] load <mark>| **Alex - Terminé** | </mark>
       	- [x] show <mark>| **Alex - Terminé** | </mark>
-	- [ ] Gestion des clefs publiques des contacts de l’utilisateur (V2) : <mark>| | </mark>
-		- [x] listcontacts <mark>|**Raf - Terminé -**| </mark>
+	    - [ ] Gestion des clefs publiques des contacts de l’utilisateur (V2) : <mark>| | </mark>
+		- [x] listcontacts <mark>| ** Raf - Terminé -**| </mark>
   		- [x] addcontact <mark>|**Raf - Terminé -**| </mark>
-    	- [ ] modifycontact <mark>| **Pierre** | </mark>
+    	    - [ ] modifycontact <mark>| **Pierre** | </mark>
 		- [ ] addkeys <mark>|**Pierre**| </mark>
   		- [ ] rmcontact <mark>|**Pierre**| </mark>
-    	- [ ] rmkeys (étendre la fonction écrite dans le 1.1) <mark>| **Pierre** | </mark>
-     	- [ ] save, load, show (étendre la fonction écrite dans le 1.1) <mark>| **Alex** | </mark>
-		
-- [ ] (Optionnel si on a du temps, à faire sur les phases 1 et 2) Gérer tous les cas d'erreurs possibles de fread, fwrite avec affichage de l'erreur, annulation de l'éxécution de la fct en cours sans couper le pgrm <mark>|  | </mark>
+    	    - [x] rmkeys (étendre la fonction écrite dans le 1.1) <mark>| **Pierre** | </mark>
+     	- [x] save, load, show (étendre la fonction écrite dans le 1.1) <mark>| **Alex** | </mark>
+        - 
 
 ### Phase 4
 
