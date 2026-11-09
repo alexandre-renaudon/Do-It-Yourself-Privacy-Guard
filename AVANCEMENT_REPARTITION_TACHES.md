@@ -11,9 +11,9 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 - [x] Mettre à jour le Makefile pour la phase 2 <mark>| **Raf - Terminé -** |</mark>
 
 - [x] Ecrire la fonction void puissance mod n gmp(mpz t res,uint64 a, uint64 e, uint64 n) <mark>| **Raf - Terminé -** | </mark>
-- [ ] Test de la fonction <mark>| **Raf - En cours -** | </mark>
+- [ ] Test de la fonction <mark>| **Alex - En cours -** | </mark>
 
-- [ ] Ecrire les fonctions utiles pour :
+- [x] Ecrire les fonctions utiles pour :
 	- [x] chiffrer un bloc et déchiffrer un bloc chiffré, <mark>| **Raf - Terminé -** |</mark>
 	- [x] chiffrer un message par blocs depuis un fichier et écrire le chiffré dans un fichier, <mark>| **Raf - Terminé -** | </mark>
 	- [x] déchiffrer un message chiffré par blocs, depuis un fichier et écrire le résultat dans un fichier. <mark>| **Pierre - Terminé -** | </mark>
@@ -22,7 +22,7 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 
 - [x] Une fonction qui convertit le chiffré en base64 et met le résultat dans un nouveau fichier. <mark>|**Pierre - Terminé -** | </mark>
 - [x] Une fonction qui convertit un fichier en base64 en binaire et met le résultat dans un nouveau fichier. <mark>| **Raf - Terminé -** | </mark>
-- [ ] Test des 2 fonctions <mark>| | </mark>
+- [ ] Test des 2 fonctions <mark>| **Alex** | </mark>
 
 ### Phase 3
 
@@ -34,7 +34,7 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
 écrire et utiliser (ex : listkeys [<keyid>] : liste l’ensemble des clefs présentes en donnant leur identificateur et leur type => implémenter la fonction dans phase3.c, et l'appeler dans la fonction de l'interprète en fonction de ce que l'user entre comme commande). 
 
 - [ ] Création de l'interprète de commandes: 
-	- [ ] Gestion des clefs de chiffrement de l’utilisateur (V1.1) : 
+	- [x] Gestion des clefs de chiffrement de l’utilisateur (V1.1) : 
 		- [x] quit <mark>| **Raf - Terminé -** | </mark>
   		- [x] listkeys <mark>| **Raf - Terminé -** | </mark>
     	- [x] rmkeys <mark>| **Raf - Terminé -** | </mark>
@@ -50,11 +50,11 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
 	- [ ] Gestion des clefs publiques des contacts de l’utilisateur (V2) : <mark>| | </mark>
 		- [x] listcontacts <mark>|**Raf - Terminé -**| </mark>
   		- [x] addcontact <mark>|**Raf - Terminé -**| </mark>
-    	- [ ] modifycontact <mark>| | </mark>
-		- [ ] addkeys <mark>|**Raf - En cours -**| </mark>
-  		- [ ] rmcontact <mark>|**Raf - En cours -**| </mark>
-    	- [ ] rmkeys (étendre la fonction écrite dans le 1.1) <mark>| | </mark>
-     	- [ ] save, load, show (étendre la fonction écrite dans le 1.1) <mark>| | </mark>
+    	- [ ] modifycontact <mark>| **Pierre** | </mark>
+		- [ ] addkeys <mark>|**Pierre**| </mark>
+  		- [ ] rmcontact <mark>|**Pierre**| </mark>
+    	- [ ] rmkeys (étendre la fonction écrite dans le 1.1) <mark>| **Pierre** | </mark>
+     	- [ ] save, load, show (étendre la fonction écrite dans le 1.1) <mark>| **Alex** | </mark>
 		
 - [ ] (Optionnel si on a du temps, à faire sur les phases 1 et 2) Gérer tous les cas d'erreurs possibles de fread, fwrite avec affichage de l'erreur, annulation de l'éxécution de la fct en cours sans couper le pgrm <mark>|  | </mark>
 
