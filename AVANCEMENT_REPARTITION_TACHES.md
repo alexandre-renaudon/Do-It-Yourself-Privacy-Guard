@@ -11,7 +11,7 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 - [x] Mettre à jour le Makefile pour la phase 2 <mark>| **Raf - Terminé -** |</mark>
 
 - [x] Ecrire la fonction void puissance mod n gmp(mpz t res,uint64 a, uint64 e, uint64 n) <mark>| **Raf - Terminé -** | </mark>
-- [ ] Test de la fonction <mark>| **Alex - En cours -** | </mark>
+- [x] Test de la fonction <mark>| **Alex - Terminé** | </mark>
 
 - [x] Ecrire les fonctions utiles pour :
 	- [x] chiffrer un bloc et déchiffrer un bloc chiffré, <mark>| **Raf - Terminé -** |</mark>
@@ -22,7 +22,7 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 
 - [x] Une fonction qui convertit le chiffré en base64 et met le résultat dans un nouveau fichier. <mark>|**Pierre - Terminé -** | </mark>
 - [x] Une fonction qui convertit un fichier en base64 en binaire et met le résultat dans un nouveau fichier. <mark>| **Raf - Terminé -** | </mark>
-- [ ] Test des 2 fonctions <mark>| **Alex** | </mark>
+- [x] Test des 2 fonctions <mark>| **Alex - Terminé** | </mark>
 
 ### Phase 3
 

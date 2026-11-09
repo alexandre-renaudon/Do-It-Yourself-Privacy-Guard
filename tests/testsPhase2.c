@@ -4,8 +4,35 @@
 
 FILE* logfp ;
 
-static void test_puissance_mod_n_gmp() {
-    //Faire 10aine de tests avec des valeurs A E et N choisies aléatoirement/ ou reprendre test Phase 1 ?
+static void test_puissance_mod_n_gmp() 
+{
+    mpz_t resultat;
+    mpz_init(resultat);
+
+    for (int i=0; i<10; i++)
+    {
+        uint64_t a = rand() % 100 + 1;
+        uint64_t e = rand() % 10 + 1;
+        uint64_t n = rand() % 100 + 2;
+
+        uint64_t attendu = puissance_mod_n(a, e, n);
+
+        puissance_mod_n_gmp(resultat, a, e, n);
+
+        if (mpz_cmp_ui(resultat, attendu) == 0)
+        {
+            printf("[OK] Test %d : %lu^%lu mod %lu = %lu\n",i + 1, a, e, n, attendu);
+        }
+        else
+        {
+            printf("[ECHEC] Test %d : %lu^%lu mod %lu\n",i + 1, a, e, n);
+
+            printf("Attendu : %lu\n", attendu);
+            gmp_printf("Obtenu : %Zd\n", resultat);
+        }
+    }
+
+    mpz_clear(resultat);
 }
 
 static void test_chiffrement_dechiffrement_bloc(void)
@@ -92,7 +119,6 @@ static void tester_fichier(const uint8_t *donnees, size_t taille, int numero)
     remove(fichierDechiffre);
 }
 
-
 static void test_chiffrement_dechiffrement_fichier(void)
 {
     uint8_t cas1[] = {7};
@@ -140,9 +166,138 @@ static void test_cle_publique_base64(void)
     remove(fichierCle);
 }
 
+static void tester_conversion_base64(
+    const uint8_t *donnees,
+    size_t tailleDonnees,
+    const char *base64Attendu,
+    size_t tailleBase64,
+    int numero)
+{
+    const char *fichierOriginal = "tests/test_base64_original.bin";
+    const char *fichierBase64 = "tests/test_base64.txt";
+    const char *fichierFinal = "tests/test_base64_final.bin";
+
+    FILE *f = openFile(fichierOriginal, "wb");
+
+    fwrite(donnees, sizeof(uint8_t), tailleDonnees, f);
+
+    closeFile(f);
+
+    /* Test binaire -> Base64 */
+
+    conversion_binaire_chiffre_vers_base64(
+        fichierOriginal,
+        fichierBase64
+    );
+
+    f = openFile(fichierBase64, "rb");
+
+    char *resultatBase64 = malloc(tailleBase64);
+
+    if (resultatBase64 == NULL)
+    {
+        printf("[ECHEC] Cas %d : erreur malloc\n", numero);
+        closeFile(f);
+        return;
+    }
+
+    size_t tailleLue = fread(
+        resultatBase64,
+        sizeof(char),
+        tailleBase64,
+        f
+    );
+
+    closeFile(f);
+
+    if (tailleLue == tailleBase64 &&
+        memcmp(resultatBase64, base64Attendu, tailleBase64) == 0)
+    {
+        printf("[OK] Cas %d : Binaire -> Base64\n", numero);
+    }
+    else
+    {
+        printf("[ECHEC] Cas %d : Binaire -> Base64\n", numero);
+    }
+
+    free(resultatBase64);
+
+    /* Test Base64 -> binaire */
+
+    conversion_base64_vers_binaire_chiffre(
+        fichierBase64,
+        fichierFinal
+    );
+
+    f = openFile(fichierFinal, "rb");
+
+    uint8_t *donneesFinales = malloc(tailleDonnees);
+
+    if (donneesFinales == NULL)
+    {
+        printf("[ECHEC] Cas %d : erreur malloc\n", numero);
+        closeFile(f);
+        return;
+    }
+
+    tailleLue = fread(
+        donneesFinales,
+        sizeof(uint8_t),
+        tailleDonnees,
+        f
+    );
+
+    closeFile(f);
+
+    if (tailleLue == tailleDonnees &&
+        memcmp(donneesFinales, donnees, tailleDonnees) == 0)
+    {
+        printf("[OK] Cas %d : Base64 -> Binaire\n", numero);
+    }
+    else
+    {
+        printf("[ECHEC] Cas %d : Base64 -> Binaire\n", numero);
+    }
+
+    free(donneesFinales);
+
+    remove(fichierOriginal);
+    remove(fichierBase64);
+    remove(fichierFinal);
+}
+
+
+static void test_conversion_base64(void)
+{
+    uint8_t cas1[] = {'A'};
+
+    uint8_t cas2[] = {'A', 'B'};
+
+    uint8_t cas3[] = {'A', 'B', 'C'};
+
+    uint8_t cas4[] = {'A', 'B', 'C', 'D', 'E', 'F', 'G'};
+
+    uint8_t cas5[] = {0x00, 0xFF, 0x10, 0x80};
+
+    tester_conversion_base64(cas1, sizeof(cas1), "QQ==", 4, 1);
+    tester_conversion_base64(cas2, sizeof(cas2), "QUI=", 4, 2);
+    tester_conversion_base64(cas3, sizeof(cas3), "QUJD", 4, 3);
+    tester_conversion_base64(cas4, sizeof(cas4), "QUJDREVGRw==", 12, 4);
+    tester_conversion_base64(cas5, sizeof(cas5), "AP8QgA==", 8, 5);
+}
 
 int main() {
+    srand(time(NULL));
+
     logfp =  openFile("./logs/logfp.log","w");
+
+    printf("\n========================================\n");
+    printf("DEBUT TESTS PUISSANCE MOD N GMP\n");
+    printf("========================================\n");
+
+    test_puissance_mod_n_gmp();
+
+    printf("FIN TESTS PUISSANCE MOD N GMP\n");
 
     printf("\n========================================\n");
     printf("DEBUT TESTS CHIFFREMENT/DECHIFFREMENT BLOC\n");
@@ -169,6 +324,14 @@ int main() {
     test_cle_publique_base64();
 
     printf("FIN TEST CLE PUBLIQUE BASE64\n");
+
+    printf("\n========================================\n");
+    printf("DEBUT TEST CONVERSION BASE 64\n");
+    printf("========================================\n");
+
+    test_conversion_base64();
+
+    printf("FIN TEST CONVERSION BASE 64\n");
 
     closeFile(logfp);
     return 0;

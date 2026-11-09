@@ -21,9 +21,10 @@ void build_decoding_table() {
         decoding_table[(unsigned char) encoding_table[i]] = i;
 }
 
-
+//ajout de decoding_table = null
 void base64_cleanup() {
     free(decoding_table);
+    decoding_table = NULL;
 }
 
 char *base64_encode(const unsigned char *data,
