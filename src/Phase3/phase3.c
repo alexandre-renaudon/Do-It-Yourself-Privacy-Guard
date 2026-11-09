@@ -484,7 +484,45 @@ static void b642bin(const char *fileIn, const char *fileOut) {
     fprintf(stdout, "Conversion du fichier Base64 '%s' vers binaire '%s' effectuee.\n", fileIn, fileOut);
 }
 
+/* commande help */
 
+static void help(void) {
+  
+    printf("Legende : <argument> = obligatoire | [argument] = optionnel | a|b = l'un ou l'autre\n");
+    printf("          idcontact/idclef = clef d'un contact (ex : jeannot/boulot)\n\n");
+
+    printf("--- Clefs de l'utilisateur ---\n");
+    printf("listkeys [keyid]                              : affiche toutes les clefs (id et type) ou seulement celle demandee\n");
+    printf("newkeys <keyid> <crypt|sign>                  : cree une nouvelle paire de clefs aleatoires\n");
+    printf("rmkeys <keyid|idcontact/idclef>               : supprime une clef (ou une seule clef d'un contact)\n");
+    printf("show <keyid|idcontact/idclef> [pub] [priv]    : affiche les clefs en hexadecimal\n");
+    printf("save [fileOut]                                : sauvegarde clefs et contacts (par defaut : cles.save)\n");
+    printf("load [fileIn]                                 : charge un fichier de sauvegarde (par defaut : cles.save)\n");
+    printf("savepub <keyid|idcontact/idclef> <fileOut>    : sauvegarde la clef publique en base 64\n\n");
+
+    printf("--- Chiffrement et conversion ---\n");
+    printf("crypt <fileIn> <fileOut> <keyid|idcontact/idclef> : chiffre un fichier avec la clef publique (type crypt)\n");
+    printf("uncrypt <fileIn> <fileOut> <keyid|idcontact/idclef> : dechiffre un fichier avec la clef privee (type crypt)\n");
+    printf("bin-2b64 <fileIn> <fileOut>                   : convertit un fichier binaire en base 64\n");
+    printf("b64-2bin <fileIn> <fileOut>                   : convertit un fichier base 64 en binaire\n\n");
+
+    printf("--- Signature et certification ---\n");
+    printf("signtext <fileIn> <keyid> <fileOut>           : signe un fichier avec la clef privee (type sign), resultat en base 64\n");
+    printf("verifysign <fileIn> <fileSign> <keyid>        : verifie la signature d'un fichier avec la clef publique (type sign)\n");
+    printf("certify <id>                                  : genere une requete de certification (<id>_req.cert)\n");
+    printf("revoke <id>                                   : genere une requete de revocation (<id>_req.revoke)\n\n");
+
+    printf("--- Contacts ---\n");
+    printf("listcontacts [idcontact] [nom]                : liste les contacts et leurs clefs (ou celui demande)\n");
+    printf("addcontact <id>                               : ajoute un contact (menu de saisie)\n");
+    printf("modifycontact <id>                            : modifie le nom, le prenom ou le commentaire d'un contact\n");
+    printf("addkeys <id|nom>                              : ajoute une paire de clefs a un contact (keyid et type demandes ensuite)\n");
+    printf("rmcontact <id>                                : supprime un contact et toutes ses clefs\n\n");
+
+    printf("--- Autres ---\n");
+    printf("help                                          : affiche cette aide\n");
+    printf("quit                                          : quitte l'interprete\n");
+}
 
 /// 6. Commandes de signature électronique
 
@@ -1184,9 +1222,12 @@ void interprete() {
 
         //Connexion des commandes avec les differentes fonctions
         if (taille == 0) continue;
-
+        //commande help
+        if (taille == 1 && strcmp(tab_args[0], "help") == 0) {
+            help();
+        }
         //  Commande listkeys [<keyid>] 
-        if ((taille == 1 || taille == 2) && strcmp(tab_args[0], "listkeys") == 0) {
+       else if ((taille == 1 || taille == 2) && strcmp(tab_args[0], "listkeys") == 0) {
             if (taille == 1) listKeys(listeCles, NULL);
             else listKeys(listeCles, tab_args[1]);
         }
