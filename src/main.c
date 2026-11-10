@@ -1,5 +1,5 @@
 /// Programme principal du projet
-/// Appelle l'interprète de commande
+/// Appelle l'interprÃ¨te de commande
 
 #include "./Phase3/phase3.h"
 
