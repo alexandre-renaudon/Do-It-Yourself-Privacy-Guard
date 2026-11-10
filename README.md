@@ -2,19 +2,57 @@
 
 ## Equipe 1
 
-**Noms:** GAUTIER - MESTRE - OUMAR BERDIJI - RENAUDON
+**Noms:** GAUTHIER - OUMAR BERDIJI - RENAUDON
 
 ## Utilisation du Makefile
 
-Pour compiler le programme des phases 1 et 2, il suffit d'uiliser la commande **make phaseX** dans le cmd.
+Toutes les commandes ci-dessous sont à lancer depuis la racine du dépôt. Le Makefile crée les dossiers `obj`, `bin`, `fichiers` et `logs` lorsqu'ils sont nécessaires.
 
-Le fichier executable en résultant se trouvera dans le dossier bin, sous le nom **phaseX**.
+### Compiler et lancer les phases 1 et 2
 
-Pour compiler le programme principal (à partir de la phase 3), il faut utiliser **make** ou **make all** dans le cmd.
+Les cibles `phase1` et `phase2` compilent chacune leur programme de tests dans `bin`. Pour lancer ces tests après compilation :
 
-Le fichier executable en résultant se trouvera dans le dossier bin sous le nom **main**.
+```sh
+make phase1
+./bin/phase1
 
-Pour nettoyer les dossiers et fichiers créés, c'est la commande **make clean** qui sera utilisée.
+make phase2
+./bin/phase2
+```
+
+### Compiler et lancer la phase 3
+
+La cible `phase3-test` compile l'interpréteur et son programme de tests, puis lance automatiquement les tests :
+
+```sh
+make phase3-test
+```
+
+Pour compiler uniquement le programme principal, utiliser `make` ou `make all`. L'interpréteur s'exécute ensuite avec :
+
+```sh
+make
+./bin/main
+```
+
+### Options et nettoyage
+
+Par défaut, la compilation utilise les options d'optimisation `-O3 -DNDEBUG`. Pour compiler en mode débogage :
+
+```sh
+make clean
+make DEBUG=yes phase3-test
+```
+
+Les options de compilation ne déclenchent pas à elles seules la recompilation des fichiers objets déjà présents ; il faut donc nettoyer avant de changer de mode.
+
+La cible `clean` supprime les fichiers objets et les fichiers présents dans `bin`, `fichiers` et `logs`, puis tente de supprimer ces dossiers. **Les fichiers personnels placés dans `fichiers` ou `logs` seront donc supprimés.** Pour nettoyer :
+
+```sh
+make clean
+```
+
+Les phases 2 et 3 sont liées avec GMP ; cette bibliothèque doit être installée pour pouvoir les compiler.
 
 ## Phase 1 - Bilan des tests et valeurs de MAX_PRIME
 
@@ -96,3 +134,60 @@ Le même programme de test exécute aussi les tests des phases 1.1 (chiffrement 
 7. CONCLUSION
 
 La phase 1.0 est réalisée : les clés sont générées, affichées, sauvegardées et rechargées, le calcul de Bézout est vérifié à chaque génération de clés, et le chiffrement et le déchiffrement fonctionnent pour tous les octets sur 10 paires de clés. Le test de MAXPRIME met en évidence la limite des uint64 : il faut garder MAXPRIME inférieur ou égal à 65535 pour éviter le dépassement dans puissance_mod_n.
+
+
+## Phase 2 - Bilan des tests
+
+### Compilation et exécution
+
+Depuis la racine du dépôt, compiler puis lancer les tests avec :
+
+```sh
+make phase2
+./bin/phase2
+```
+
+Le programme affiche le résultat de chaque cas avec `[OK]` ou `[ECHEC]`. La génération de clés étant aléatoire, les valeurs des blocs et les résultats numériques affichés peuvent varier d'une exécution à l'autre.
+
+### Tests réalisés
+
+Les tests de `tests/testsPhase2.c` vérifient les fonctionnalités de la phase 2 :
+
+- **Puissance modulaire GMP** : 10 comparaisons entre `puissance_mod_n_gmp` et le calcul de référence.
+- **Chiffrement et déchiffrement d'un bloc** : 6 valeurs, incluant 0, 1, 2, 42 et des valeurs proches du module.
+- **Chiffrement et déchiffrement de fichiers** : 4 messages de 1, 4, 5 et 9 octets, pour couvrir les blocs incomplets comme les blocs complets.
+- **Échange d'une clé publique** : sauvegarde puis chargement d'une clé en Base64, avec comparaison de l'exposant et du module.
+- **Conversion Base64** : 5 fichiers (données texte, tailles différentes et octets binaires) convertis en Base64 puis reconvertis, avec vérification des octets obtenus.
+- **Entrées invalides** : 4 vérifications portant sur un Base64 mal formé, la préservation du fichier de sortie en cas d'échec, un chiffré tronqué et l'absence de fichier déchiffré partiel.
+
+Lors de la dernière exécution, les 35 résultats affichés étaient `[OK]`. Les deux messages d'erreur concernant le Base64 invalide et le chiffré tronqué sont attendus : ils correspondent aux cas négatifs du dernier groupe de tests.
+
+## Phase 3 - Interpréteur et annuaire de clés
+
+### Compilation et exécution des tests
+
+La cible suivante compile l'interpréteur et le programme de tests, puis lance automatiquement les tests :
+
+```sh
+make phase3-test
+```
+
+Le résultat est affiché sous la forme d'un bilan global `[OK]` ou `[ECHEC]`.
+
+### Tests réalisés
+
+`tests/testsPhase3.c` exerce l'interpréteur par des suites de commandes et vérifie les sorties, les fichiers créés et certains aller-retours :
+
+- **Aide et commandes** : présence des commandes et de leur syntaxe dans l'aide, commandes inconnues, lignes vides et mauvais nombres d'arguments.
+- **Clés globales** : création, listage, affichage, suppression, refus des identifiants en double et des types invalides.
+- **Contacts** : création, affichage, recherche par identifiant ou nom, modification et suppression.
+- **Clés de contact** : ajout et refus d'un doublon, puis utilisation d'une clé de contact pour afficher, exporter, chiffrer, déchiffrer et supprimer cette clé.
+- **Chiffrement et conversions** : comparaison du fichier déchiffré avec l'original, refus d'une clé de signature pour le chiffrement, et aller-retour du fichier chiffré par Base64.
+- **Persistance** : sauvegarde puis rechargement de clés et de contacts, détection des doublons, refus d'une sauvegarde mal formée sans import partiel.
+- **Signature** : acceptation d'une signature produite pour un message, rejet d'une signature invalide et refus de signer un fichier vide.
+- **Autres commandes** : création de fichiers de requête `certify` et `revoke`, et sauvegarde d'une clé publique.
+- **Erreurs et saisies interrompues** : fichiers absents, échecs d'ouverture, EOF dans l'interpréteur et les menus, choix invalide et contact inexistant. Les tests vérifient que l'interpréteur ne s'arrête pas prématurément.
+
+Dernier résultat obtenu : **BILAN PHASE 3 : OK (72/72 tests réussis)**.
+
+La commande `save` protège désormais le fichier par les droits système POSIX `0600` : seul le propriétaire du fichier peut le lire ou le modifier. Il reste stocké en texte clair ; cette protection ne protège donc pas contre le propriétaire lui-même, `root`, ou un accès au support de stockage depuis un autre système. Le test vérifie que des droits plus ouverts sur un fichier existant sont également ramenés à `0600`.

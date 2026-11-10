@@ -43,96 +43,171 @@ void dechiffrerBloc(uint64_t intChiffre, uint8_t *blocDechiffre, rsaKey_t privKe
     mpz_clear(intDechiffre);
 }
 
-void chiffrageBlocFichier (const char *fichierEntree, const char *fichierSortie, rsaKey_t pubKey) {
+int chiffrageBlocFichier (const char *fichierEntree, const char *fichierSortie, rsaKey_t pubKey) {
     /// \brief chiffre un fichier par bloc, en ayant comme 1er bloc en en-tete la taille du fichier a chiffrer
-    FILE* entree = openFile(fichierEntree, "rb");
-    FILE* sortie = openFile(fichierSortie, "wb");
+    FILE* entree = fopen(fichierEntree, "rb");
+    if (entree == NULL) {
+        perror(fichierEntree);
+        return 0;
+    }
+    FILE* sortie = fopen(fichierSortie, "wb");
+    if (sortie == NULL) {
+        perror(fichierSortie);
+        fclose(entree);
+        return 0;
+    }
     block_t blocLu;
     int cptCaractere = 0;
     uint64_t blocChiffre;
 
-    fseek(entree, 0, SEEK_END);
-    if (ftell(entree) == -1) {
-        fprintf(stderr, "Impossible de trouver la position dans le fichier");
-        closeFile(entree);
-        closeFile(sortie);
-        exit(5);
+    if (fseek(entree, 0, SEEK_END) != 0) {
+        perror(fichierEntree);
+        fclose(entree);
+        fclose(sortie);
+        return 0;
     }
 
-    uint64_t nbOctetEntree = ftell(entree);
+    long position = ftell(entree);
+    if (position < 0) {
+        perror(fichierEntree);
+        fclose(entree);
+        fclose(sortie);
+        return 0;
+    }
+    uint64_t nbOctetEntree = (uint64_t)position;
 
     //Taille du fichier pre-cryption mis en en-tete du fichier crypte.
-    fwrite(&nbOctetEntree, sizeof(uint64_t), 1, sortie);
+    int succes = fwrite(&nbOctetEntree, sizeof(uint64_t), 1, sortie) == 1;
 
     rewind(entree);
 
-    while ((cptCaractere = fread(blocLu, sizeof(uint8_t), 4, entree)) == 4) {
+    while (succes && (cptCaractere = (int)fread(blocLu, sizeof(uint8_t), 4, entree)) == 4) {
         blocChiffre = chiffrerBloc(blocLu, pubKey);
-        fwrite(&blocChiffre, sizeof(uint64_t), 1, sortie);
+        succes = fwrite(&blocChiffre, sizeof(uint64_t), 1, sortie) == 1;
+    }
+
+    if (ferror(entree)) {
+        fprintf(stderr, "Erreur lors de la lecture du fichier '%s'.\n", fichierEntree);
+        succes = 0;
     }
 
     //Remplissage si un block n'est pas rempli
-    if (cptCaractere > 0 && cptCaractere < 4) {
+    if (succes && cptCaractere > 0 && cptCaractere < 4) {
         for (;cptCaractere < 4; ++cptCaractere) {
             blocLu[cptCaractere] = 0;
         }
         blocChiffre = chiffrerBloc(blocLu, pubKey);
-        fwrite(&blocChiffre, sizeof(uint64_t), 1, sortie);
+        succes = fwrite(&blocChiffre, sizeof(uint64_t), 1, sortie) == 1;
     }
 
-    closeFile(entree);
-    closeFile(sortie);
+    if (fclose(entree) != 0) succes = 0;
+    if (fclose(sortie) != 0) succes = 0;
 
-    ///N.B : Ne pas oublier de faire la verification d'erreurs pour les fread fwrite + peut etre transformer la fonction en int pour ne pas exit
-    ///s'il y a erreur de position par ex
+    if (!succes) {
+        fprintf(stderr, "Erreur lors du chiffrement vers '%s'.\n", fichierSortie);
+    }
+    return succes;
 }
 
-void dechiffrage_bloc_fichier (const char *fichierEntree, const char *fichierSortie, rsaKey_t privKey) {
+int dechiffrage_bloc_fichier (const char *fichierEntree, const char *fichierSortie, rsaKey_t privKey) {
     /// \brief dechiffre un fichier par bloc, en ayant comme 1er bloc en en-tete la taille du fichier a dechiffrer
-    FILE* entree = openFile(fichierEntree, "rb");
-    FILE* sortie = openFile(fichierSortie, "wb");
+    FILE* entree = fopen(fichierEntree, "rb");
+    if (entree == NULL) {
+        perror(fichierEntree);
+        return 0;
+    }
 
+    if (fseek(entree, 0, SEEK_END) != 0) {
+        perror(fichierEntree);
+        fclose(entree);
+        return 0;
+    }
+
+    long tailleFichier = ftell(entree);
+    if (tailleFichier < (long)sizeof(uint64_t)) {
+        fprintf(stderr, "Erreur : fichier chiffre incomplet ou sans en-tete.\n");
+        fclose(entree);
+        return 0;
+    }
+
+    rewind(entree);
     uint64_t nbOctetsOriginaux = 0;
+    if (fread(&nbOctetsOriginaux, sizeof(nbOctetsOriginaux), 1, entree) != 1) {
+        fprintf(stderr, "Erreur : Impossible de lire l'en-tete du fichier chiffre.\n");
+        fclose(entree);
+        return 0;
+    }
+
+    uint64_t nbBlocs = nbOctetsOriginaux / BLOCK_SIZE +
+                       (nbOctetsOriginaux % BLOCK_SIZE != 0);
+    if (nbBlocs > (UINT64_MAX - sizeof(uint64_t)) / sizeof(uint64_t)) {
+        fprintf(stderr, "Erreur : taille annoncee invalide dans le fichier chiffre.\n");
+        fclose(entree);
+        return 0;
+    }
+
+    uint64_t tailleAttendue = sizeof(uint64_t) + nbBlocs * sizeof(uint64_t);
+    if ((uintmax_t)tailleFichier != (uintmax_t)tailleAttendue) {
+        fprintf(stderr, "Erreur : nombre de blocs chiffre incorrect.\n");
+        fclose(entree);
+        return 0;
+    }
+
+    FILE* sortie = fopen(fichierSortie, "wb");
+    if (sortie == NULL) {
+        perror(fichierSortie);
+        fclose(entree);
+        return 0;
+    }
+
     uint64_t octetsEcrits = 0;
     uint64_t blocChiffre;
     block_t blocDechiffre;
 
-    // Lecture de la taille originale en en-tete (8 octets)
-    if (fread(&nbOctetsOriginaux, sizeof(uint64_t), 1, entree) != 1) {
-        fprintf(stderr, "Erreur : Impossible de lire l'en-tete du fichier chiffre.\n");
-        closeFile(entree);
-        closeFile(sortie);
-        return;
-    }
-
-    // Lecture et dechiffrement bloc par bloc (8 octets/bloc chiffre)
-    while (fread(&blocChiffre, sizeof(uint64_t), 1, entree) == 1 && octetsEcrits < nbOctetsOriginaux) {
-
-        // Déchiffrement du bloc de 64 bits vers un bloc de 4 octets
+    for (uint64_t i = 0; i < nbBlocs; i++) {
+        if (fread(&blocChiffre, sizeof(blocChiffre), 1, entree) != 1) {
+            fprintf(stderr, "Erreur : bloc chiffre incomplet.\n");
+            fclose(entree);
+            fclose(sortie);
+            return 0;
+        }
         dechiffrerBloc(blocChiffre, blocDechiffre, privKey);
 
-        // Calcul du nombre d'octets reels a ecrire pour ce bloc
         uint64_t octetsRestants = nbOctetsOriginaux - octetsEcrits;
-        size_t octetsAEcrire;
-        if (octetsRestants < 4) {
-            octetsAEcrire = (size_t)octetsRestants;
-        } else {
-            octetsAEcrire = 4;
-        }
+        size_t octetsAEcrire = octetsRestants < BLOCK_SIZE
+            ? (size_t)octetsRestants
+            : BLOCK_SIZE;
 
-        // Écriture des octets utiles dans le fichier de sortie
-        fwrite(blocDechiffre, sizeof(uint8_t), octetsAEcrire, sortie);
+        if (fwrite(blocDechiffre, sizeof(uint8_t), octetsAEcrire, sortie) != octetsAEcrire) {
+            fprintf(stderr, "Erreur : ecriture du fichier dechiffre impossible.\n");
+            fclose(entree);
+            fclose(sortie);
+            return 0;
+        }
 
         octetsEcrits += octetsAEcrire;
     }
 
-    closeFile(entree);
-    closeFile(sortie);
+    int succes = !ferror(entree);
+    if (fclose(entree) != 0) {
+        succes = 0;
+    }
+    if (fclose(sortie) != 0) {
+        succes = 0;
+    }
+    if (!succes) {
+        fprintf(stderr, "Erreur lors de la fermeture d'un fichier de dechiffrement.\n");
+    }
 
+    return succes;
 }
 
-void sauvegarder_cle_publique_base64(rsaKey_t pubKey, const char *fichierSortie)
+int sauvegarder_cle_publique_base64(rsaKey_t pubKey, const char *fichierSortie)
 {
+    if (fichierSortie == NULL) {
+        fprintf(stderr, "Erreur : fichier de sortie requis pour la cle publique.\n");
+        return 0;
+    }
     char cleTexte[40];
 
     int tailleTexte = snprintf(cleTexte, sizeof(cleTexte), "%016lx:%016lx", pubKey.E, pubKey.N);
@@ -140,7 +215,7 @@ void sauvegarder_cle_publique_base64(rsaKey_t pubKey, const char *fichierSortie)
     if (tailleTexte < 0 || tailleTexte >= (int)sizeof(cleTexte))
     {
         fprintf(stderr, "Erreur lors de la conversion de la cle publique\n");
-        return;
+        return 0;
     }
 
     size_t tailleBase64;
@@ -150,48 +225,72 @@ void sauvegarder_cle_publique_base64(rsaKey_t pubKey, const char *fichierSortie)
     if (cleBase64 == NULL)
     {
         fprintf(stderr, "Erreur lors de l'encodage Base64 de la cle publique\n");
-        return;
+        return 0;
     }
 
-    FILE *sortie = openFile(fichierSortie, "wb");
-
-    if (fwrite(cleBase64, sizeof(char), tailleBase64, sortie) != tailleBase64)
-    {
-        fprintf(stderr, "Erreur lors de l'ecriture de la cle publique\n");
+    FILE *sortie = fopen(fichierSortie, "wb");
+    if (sortie == NULL) {
+        perror(fichierSortie);
+        free(cleBase64);
+        return 0;
     }
 
+    int succes = fwrite(cleBase64, sizeof(char), tailleBase64, sortie) == tailleBase64;
     free(cleBase64);
-    closeFile(sortie);
+    if (fclose(sortie) != 0) succes = 0;
+    if (!succes) fprintf(stderr, "Erreur lors de l'ecriture de la cle publique\n");
+    return succes;
 }
 
-void charger_cle_publique_base64(const char *fichierEntree, rsaKey_t *pubKey)
+int charger_cle_publique_base64(const char *fichierEntree, rsaKey_t *pubKey)
 {
-    FILE *entree = openFile(fichierEntree, "rb");
+    if (fichierEntree == NULL || pubKey == NULL) {
+        fprintf(stderr, "Erreur : fichier d'entree et cle publique requis.\n");
+        return 0;
+    }
+    FILE *entree = fopen(fichierEntree, "rb");
+    if (entree == NULL) {
+        perror(fichierEntree);
+        return 0;
+    }
 
-    fseek(entree, 0, SEEK_END);
+    if (fseek(entree, 0, SEEK_END) != 0) {
+        perror(fichierEntree);
+        fclose(entree);
+        return 0;
+    }
     long taille = ftell(entree);
-    rewind(entree);
+    if (taille < 0 || fseek(entree, 0, SEEK_SET) != 0) {
+        fprintf(stderr, "Erreur : taille du fichier de cle publique invalide.\n");
+        fclose(entree);
+        return 0;
+    }
 
-    char *buffer = malloc(taille);
+    char *buffer = malloc((size_t)taille + 1);
 
     if (buffer == NULL)
     {
         perror("Erreur malloc");
-        closeFile(entree);
-        return;
+        fclose(entree);
+        return 0;
     }
 
-    if (fread(buffer, 1, taille, entree) != (size_t)taille)
+    if (fread(buffer, 1, (size_t)taille, entree) != (size_t)taille || ferror(entree))
     {
         fprintf(stderr, "Erreur lors de la lecture de la cle publique\n");
         free(buffer);
-        closeFile(entree);
-        return;
+        fclose(entree);
+        return 0;
     }
 
-    closeFile(entree);
+    buffer[taille] = '\0';
+    if (fclose(entree) != 0) {
+        fprintf(stderr, "Erreur lors de la fermeture du fichier de cle publique.\n");
+        free(buffer);
+        return 0;
+    }
 
-    size_t tailleDecodee;
+    size_t tailleDecodee = 0;
 
     unsigned char *decode = arrBase64ToArrBytes(buffer, taille, &tailleDecodee);
 
@@ -200,7 +299,7 @@ void charger_cle_publique_base64(const char *fichierEntree, rsaKey_t *pubKey)
     if (decode == NULL)
     {
         fprintf(stderr, "Erreur lors du decodage Base64 de la cle publique\n");
-        return;
+        return 0;
     }
 
     char cleTexte[40];
@@ -209,7 +308,7 @@ void charger_cle_publique_base64(const char *fichierEntree, rsaKey_t *pubKey)
     {
         fprintf(stderr, "Cle publique invalide\n");
         free(decode);
-        return;
+        return 0;
     }
 
     memcpy(cleTexte, decode, tailleDecodee);
@@ -217,23 +316,40 @@ void charger_cle_publique_base64(const char *fichierEntree, rsaKey_t *pubKey)
 
     free(decode);
 
-    if (sscanf(cleTexte, "%lx:%lx", &pubKey->E, &pubKey->N) != 2)
+    unsigned long exposant, module;
+    char caractereSupplementaire;
+    if (sscanf(cleTexte, "%lx:%lx%c", &exposant, &module, &caractereSupplementaire) != 2)
     {
         fprintf(stderr, "Format de cle publique invalide\n");
-        return;
+        return 0;
     }
+    pubKey->E = exposant;
+    pubKey->N = module;
+    return 1;
 }
 
-void conversion_binaire_chiffre_vers_base64(const char *fichierEntree, const char *fichierSortie) {
+int conversion_binaire_chiffre_vers_base64(const char *fichierEntree, const char *fichierSortie) {
     /// \brief Convertit un fichier binaire chiffre en fichier texte Base64
-    FILE* entree = openFile(fichierEntree, "rb");
-    FILE* sortie = openFile(fichierSortie, "w");
-
-    if (!entree || !sortie) return;
+    if (fichierEntree == NULL || fichierSortie == NULL) {
+        fprintf(stderr, "Erreur : fichiers d'entree et de sortie requis.\n");
+        return 0;
+    }
+    FILE* entree = fopen(fichierEntree, "rb");
+    if (entree == NULL) {
+        perror(fichierEntree);
+        return 0;
+    }
+    FILE* sortie = fopen(fichierSortie, "w");
+    if (sortie == NULL) {
+        perror(fichierSortie);
+        fclose(entree);
+        return 0;
+    }
 
     uint8_t blocBinaire[3];
     char* blocBase64;
     size_t taille_entree, taille_sortie;
+    int succes = 1;
 
     // Lecture par blocs de 3 octets binaires
     while ((taille_entree = fread(blocBinaire, sizeof(uint8_t), 3, entree)) > 0) {
@@ -241,62 +357,159 @@ void conversion_binaire_chiffre_vers_base64(const char *fichierEntree, const cha
 
         if (blocBase64 == NULL) {
             fprintf(stderr, "Erreur lors de l'encodage Base64.\n");
-            closeFile(entree);
-            closeFile(sortie);
-            return;
+            succes = 0;
+            break;
         }
 
-        fwrite(blocBase64, sizeof(char), taille_sortie, sortie);
+        if (fwrite(blocBase64, sizeof(char), taille_sortie, sortie) != taille_sortie) {
+            fprintf(stderr, "Erreur lors de l'ecriture du fichier Base64.\n");
+            succes = 0;
+        }
         free(blocBase64);
+        if (!succes) break;
     }
 
-    closeFile(entree);
-    closeFile(sortie);
+    if (ferror(entree)) {
+        fprintf(stderr, "Erreur lors de la lecture du fichier binaire.\n");
+        succes = 0;
+    }
+    if (fclose(entree) != 0) succes = 0;
+    if (fclose(sortie) != 0) succes = 0;
+    return succes;
 }
 
-void conversion_base64_vers_binaire_chiffre(const char *fichierBase64, const char *fichierSortie) {
-    /// \brief Convertit un fichier texte Base64 en fichier binaire chiffre
-    FILE* entree = openFile(fichierBase64, "r");
-    FILE* sortie = openFile(fichierSortie, "wb");
+static int estCaractereBase64(unsigned char caractere) {
+    return (caractere >= 'A' && caractere <= 'Z') ||
+           (caractere >= 'a' && caractere <= 'z') ||
+           (caractere >= '0' && caractere <= '9') ||
+           caractere == '+' || caractere == '/';
+}
 
-    if (!entree || !sortie) return;
+static int base64EstValide(const char *texte, size_t taille) {
+    if (taille == 0) {
+        return 1;
+    }
+    if (taille % 4 != 0) {
+        return 0;
+    }
 
-    char blocBase64[4];
-    uint8_t* blocChiffre;
-    size_t taille_sortie;
-    int idx = 0;
-    int ch;
-
-    // Lecture caractere par caractere en ignorant les espaces et sauts de ligne (\n, \r)
-    while ((ch = fgetc(entree)) != EOF) {
-        if (ch == '\n' || ch == '\r' || ch == ' ' || ch == '\t') {
-            continue;
+    for (size_t i = 0; i < taille; i += 4) {
+        int dernierBloc = i + 4 == taille;
+        if (!estCaractereBase64((unsigned char)texte[i]) ||
+            !estCaractereBase64((unsigned char)texte[i + 1])) {
+            return 0;
         }
 
-        blocBase64[idx++] = (char)ch;
-
-        // Dès qu'on a réuni 4 caractères Base64 valides
-        if (idx == 4) {
-            blocChiffre = base64_decode(blocBase64, 4, &taille_sortie);
-
-            if (blocChiffre == NULL) {
-                fprintf(stderr, "Erreur : Caractere ou bloc Base64 invalide.\n");
-                closeFile(entree);
-                closeFile(sortie);
-                return;
+        if (texte[i + 2] == '=') {
+            if (!dernierBloc || texte[i + 3] != '=') {
+                return 0;
             }
+        } else if (!estCaractereBase64((unsigned char)texte[i + 2])) {
+            return 0;
+        }
 
-            fwrite(blocChiffre, sizeof(uint8_t), taille_sortie, sortie);
-            free(blocChiffre);
-            idx = 0;
+        if (texte[i + 3] == '=') {
+            if (!dernierBloc) {
+                return 0;
+            }
+        } else if (!estCaractereBase64((unsigned char)texte[i + 3])) {
+            return 0;
         }
     }
 
-    // Si le fichier s'arrete au milieu d'un bloc de 4 caractères
-    if (idx != 0) {
-        fprintf(stderr, "Erreur : Fichier Base64 incomplet ou corrompu (caracteres isoles en fin de fichier).\n");
+    return 1;
+}
+
+int conversion_base64_vers_binaire_chiffre(const char *fichierBase64, const char *fichierSortie) {
+    /// \brief Convertit un fichier texte Base64 en fichier binaire chiffre
+    if (fichierBase64 == NULL || fichierSortie == NULL) {
+        fprintf(stderr, "Erreur : fichiers Base64 d'entree et de sortie requis.\n");
+        return 0;
     }
-    base64_cleanup();
-    closeFile(entree);
-    closeFile(sortie);
+
+    FILE *entree = fopen(fichierBase64, "rb");
+    if (entree == NULL) {
+        perror(fichierBase64);
+        return 0;
+    }
+    if (fseek(entree, 0, SEEK_END) != 0) {
+        perror(fichierBase64);
+        fclose(entree);
+        return 0;
+    }
+
+    long tailleFichier = ftell(entree);
+    if (tailleFichier < 0 || (uintmax_t)tailleFichier > SIZE_MAX - 1) {
+        fprintf(stderr, "Erreur : taille du fichier Base64 invalide.\n");
+        fclose(entree);
+        return 0;
+    }
+
+    rewind(entree);
+    size_t tailleLue = (size_t)tailleFichier;
+    char *texte = malloc(tailleLue + 1);
+    if (texte == NULL) {
+        perror("malloc");
+        fclose(entree);
+        return 0;
+    }
+    if (fread(texte, 1, tailleLue, entree) != tailleLue || ferror(entree)) {
+        fprintf(stderr, "Erreur : lecture du fichier Base64 impossible.\n");
+        free(texte);
+        fclose(entree);
+        return 0;
+    }
+    if (fclose(entree) != 0) {
+        fprintf(stderr, "Erreur lors de la fermeture du fichier Base64.\n");
+        free(texte);
+        return 0;
+    }
+
+    size_t tailleCompacte = 0;
+    for (size_t i = 0; i < tailleLue; i++) {
+        unsigned char caractere = (unsigned char)texte[i];
+        if (!isspace(caractere)) {
+            texte[tailleCompacte++] = (char)caractere;
+        }
+    }
+    texte[tailleCompacte] = '\0';
+
+    if (!base64EstValide(texte, tailleCompacte)) {
+        fprintf(stderr, "Erreur : fichier Base64 invalide ou incomplet.\n");
+        free(texte);
+        return 0;
+    }
+
+    size_t tailleDecodee = 0;
+    unsigned char *decode = NULL;
+    if (tailleCompacte > 0) {
+        decode = base64_decode(texte, tailleCompacte, &tailleDecodee);
+        base64_cleanup();
+        if (decode == NULL) {
+            fprintf(stderr, "Erreur lors du decodage Base64.\n");
+            free(texte);
+            return 0;
+        }
+    }
+    free(texte);
+
+    FILE *sortie = fopen(fichierSortie, "wb");
+    if (sortie == NULL) {
+        perror(fichierSortie);
+        free(decode);
+        return 0;
+    }
+
+    int succes = tailleDecodee == 0 ||
+                 fwrite(decode, 1, tailleDecodee, sortie) == tailleDecodee;
+    free(decode);
+    if (fclose(sortie) != 0) {
+        succes = 0;
+    }
+    if (!succes) {
+        fprintf(stderr, "Erreur lors de l'ecriture du fichier binaire.\n");
+        return 0;
+    }
+
+    return 1;
 }

@@ -1,5 +1,32 @@
 #include "phase3.h"
 
+static int lireTokenSaisie(char *destination, size_t capacite) {
+    if (destination == NULL || capacite == 0) return 0;
+
+    int caractere;
+    do {
+        caractere = getchar();
+    } while (caractere != EOF && isspace((unsigned char)caractere));
+
+    if (caractere == EOF) return 0;
+
+    size_t longueur = 0;
+    while (caractere != EOF && !isspace((unsigned char)caractere)) {
+        if (longueur + 1 < capacite) {
+            destination[longueur++] = (char)caractere;
+        }
+        caractere = getchar();
+    }
+    destination[longueur] = '\0';
+
+    while (caractere != EOF && caractere != '\n') {
+        caractere = getchar();
+    }
+
+    return longueur > 0;
+}
+
+
 ///Structures de liste chainees pour gerer les cles de l'annuaire
 
 typedef struct cles_s {
@@ -38,7 +65,12 @@ typedef struct liste_contact_s {
 static liste_cles_t* creerListeCles () {
     /// \brief Cree et initialise une liste chainee de cles avec une cellule sentinelle
     liste_cles_t* listeCles = malloc(sizeof(liste_cles_t));
+    if (listeCles == NULL) return NULL;
     listeCles->sentinelle = malloc(sizeof(cles_t));
+    if (listeCles->sentinelle == NULL) {
+        free(listeCles);
+        return NULL;
+    }
     listeCles->sentinelle->suivant = listeCles->sentinelle->precedent = listeCles->sentinelle;
     listeCles->nb_elem = 0;
     return listeCles;
@@ -47,6 +79,7 @@ static liste_cles_t* creerListeCles () {
 static cles_t* creerCleValeur(char* keyId, char* type,keyPair_t nouvellesCles) {
     /// \brief Alloue et initialise un nouveau maillon de cle avec son identifiant, son type et sa paire de cles
     cles_t* ajout = malloc(sizeof(cles_t));
+    if (ajout == NULL) return NULL;
     ajout->keyId = malloc(strlen(keyId) + 1);
     ajout->type = malloc(strlen(type) + 1);
 
@@ -67,6 +100,7 @@ static cles_t* creerCleValeur(char* keyId, char* type,keyPair_t nouvellesCles) {
 
 static void libererListeCle(liste_cles_t* listeCle) {
     /// \brief Libere toute la mémoire allouee pour une liste chainee de cles et sa sentinelle
+    if (listeCle == NULL) return;
     cles_t* e = listeCle->sentinelle->suivant;
 
     while (e != listeCle->sentinelle) {
@@ -97,7 +131,12 @@ static void affichageListeCles(const liste_cles_t* listeCles) {
 static liste_contact_t* creerListeContacts () {
     /// \brief Cree et initialise une liste chainee de contacts avec une cellule sentinelle
     liste_contact_t* listeContacts = malloc(sizeof(liste_contact_t));
+    if (listeContacts == NULL) return NULL;
     listeContacts->sentinelle = malloc(sizeof(contact_t));
+    if (listeContacts->sentinelle == NULL) {
+        free(listeContacts);
+        return NULL;
+    }
     listeContacts->sentinelle->suivant = listeContacts->sentinelle->precedent = listeContacts->sentinelle;
     listeContacts->nb_contacts = 0;
     return listeContacts;
@@ -105,6 +144,7 @@ static liste_contact_t* creerListeContacts () {
 
 static void libererListeContacts(liste_contact_t* listeContacts) {
     /// \brief Libere la mémoire de tous les contacts de la liste, de leurs cles associees et de la sentinelle
+    if (listeContacts == NULL) return;
     contact_t* e = listeContacts->sentinelle->suivant;
 
     while (e != listeContacts->sentinelle) {
@@ -253,16 +293,16 @@ static void newkeys(liste_cles_t* listeCles, char* keyId, char* type) {
 
 static void rmkeys(liste_cles_t* listeCles, liste_contact_t* listeContacts, const char* keyId) {
     /// \brief Commande 'rmkeys' : supprime une cle de la liste globale ou de la liste d'un contact via la syntaxe "idcontact/keyid"
-    if (listeCles == NULL || listeCles->nb_elem == 0) {
-        fprintf(stdout, "Aucune clef chargee dans le programme.\n");
-        return;
-    }
-
     if (keyId == NULL) return;
 
     char *slashPos = strchr(keyId, '/');
 
     if (slashPos == NULL) {
+        if (listeCles == NULL || listeCles->nb_elem == 0) {
+            fprintf(stdout, "Aucune clef chargee dans le programme.\n");
+            return;
+        }
+
         // Supprimer dans la liste globale des cles
         cles_t *it = listeCles->sentinelle->suivant;
         unsigned int i = 0;
@@ -324,7 +364,7 @@ static void rmkeys(liste_cles_t* listeCles, liste_contact_t* listeContacts, cons
             fprintf(stderr, "La cle '%s' n'existe pas pour le contact '%s'.\n", nomClef, idContact);
         } else {
             kIt->suivant->precedent = kIt->precedent;
-            kIt->precedent->suivant = kIt->precedent;
+            kIt->precedent->suivant = kIt->suivant;
             free(kIt->keyId);
             free(kIt->type);
             free(kIt);
@@ -337,8 +377,8 @@ static void rmkeys(liste_cles_t* listeCles, liste_contact_t* listeContacts, cons
 static void show(const liste_cles_t *listeCles, const liste_contact_t* listeContacts, 
                  const char *keyId, const char *option1, const char *option2) {
     /// \brief Commande 'show' : affiche les composantes de la cle publique et/ou privee d'un keyId globale ou d'un contact
-    if (listeCles == NULL || listeCles->nb_elem == 0) {
-        fprintf(stderr, "Aucune clef chargee dans le programme.\n");
+    if (keyId == NULL) {
+        fprintf(stderr, "Erreur : Identifiant de cle requis.\n");
         return;
     }
 
@@ -415,8 +455,8 @@ static void show(const liste_cles_t *listeCles, const liste_contact_t* listeCont
 static void crypt(const char *fileIn, const char *fileOut, const char *keyId, 
                   const liste_cles_t* listeCles, const liste_contact_t* listeContacts) {
     /// \brief chiffre un fichier en utilisant la clef publique de la paire associee au keyId (type doit etre "crypt")
-    if (listeCles == NULL || listeCles->nb_elem == 0) {
-        fprintf(stderr, "Aucune cle chargee dans le programme.\n");
+    if (keyId == NULL) {
+        fprintf(stderr, "Erreur : Identifiant de cle requis.\n");
         return;
     }
 
@@ -432,14 +472,16 @@ static void crypt(const char *fileIn, const char *fileOut, const char *keyId,
         return;
     }
 
-    chiffrageBlocFichier(fileIn, fileOut, it->paireCle.pubKey);
+    if (!chiffrageBlocFichier(fileIn, fileOut, it->paireCle.pubKey)) {
+        fprintf(stderr, "Erreur : le fichier n'a pas pu etre chiffre.\n");
+    }
 }
 
 static void uncrypt(const char *fileIn, const char *fileOut, const char *keyId, 
                     const liste_cles_t* listeCles, const liste_contact_t* listeContacts) {
     /// \brief dechiffre un fichier en utilisant la clef privee de la paire associee au keyId (type doit etre "crypt")
-    if (listeCles == NULL || listeCles->nb_elem == 0) {
-        fprintf(stderr, "Aucune cle chargee dans le programme.\n");
+    if (keyId == NULL) {
+        fprintf(stderr, "Erreur : Identifiant de cle requis.\n");
         return;
     }
 
@@ -455,7 +497,9 @@ static void uncrypt(const char *fileIn, const char *fileOut, const char *keyId,
         return;
     }
 
-    dechiffrage_bloc_fichier(fileIn, fileOut, it->paireCle.privKey);
+    if (!dechiffrage_bloc_fichier(fileIn, fileOut, it->paireCle.privKey)) {
+        fprintf(stderr, "Erreur : le fichier n'a pas pu etre dechiffre.\n");
+    }
 }
 
 static void bin2b64(const char *fileIn, const char *fileOut) {
@@ -465,10 +509,11 @@ static void bin2b64(const char *fileIn, const char *fileOut) {
         return;
     }
 
-    // Appel de votre fonction de conversion
-    conversion_binaire_chiffre_vers_base64(fileIn, fileOut);
-
-    fprintf(stdout, "Conversion du fichier binaire '%s' vers Base64 '%s' effectuee.\n", fileIn, fileOut);
+    if (conversion_binaire_chiffre_vers_base64(fileIn, fileOut)) {
+        fprintf(stdout, "Conversion du fichier binaire '%s' vers Base64 '%s' effectuee.\n", fileIn, fileOut);
+    } else {
+        fprintf(stderr, "Erreur : conversion du fichier binaire vers Base64 impossible.\n");
+    }
 }
 
 static void b642bin(const char *fileIn, const char *fileOut) {
@@ -479,9 +524,9 @@ static void b642bin(const char *fileIn, const char *fileOut) {
     }
 
     // Appel de votre fonction de conversion
-    conversion_base64_vers_binaire_chiffre(fileIn, fileOut);
-
-    fprintf(stdout, "Conversion du fichier Base64 '%s' vers binaire '%s' effectuee.\n", fileIn, fileOut);
+    if (conversion_base64_vers_binaire_chiffre(fileIn, fileOut)) {
+        fprintf(stdout, "Conversion du fichier Base64 '%s' vers binaire '%s' effectuee.\n", fileIn, fileOut);
+    }
 }
 
 /* commande help */
@@ -550,15 +595,36 @@ static void signtext(const char *fileIn, const char *keyId, const char *fileOut,
         return;
     }
 
+    FILE *fichier = fopen(fileIn, "rb");
+    if (fichier == NULL) {
+        perror(fileIn);
+        return;
+    }
+    int premierOctet = fgetc(fichier);
+    int erreurLecture = ferror(fichier);
+    fclose(fichier);
+    if (erreurLecture || premierOctet == EOF) {
+        fprintf(stderr, "Erreur : Un fichier vide ou illisible ne peut pas etre signe.\n");
+        return;
+    }
+
     // Fichier temporaire pour stocker la signature binaire avant encodage Base64
     const char *fichierTempBin = "temp_signature.bin";
 
     // Signature du fichier par bloc avec la CLe PRIVeE
     // (Utilise votre fonction d'origine pour chiffrer avec la clef privee)
-    chiffrageBlocFichier(fileIn, fichierTempBin, it->paireCle.privKey);
+    if (!chiffrageBlocFichier(fileIn, fichierTempBin, it->paireCle.privKey)) {
+        remove(fichierTempBin);
+        fprintf(stderr, "Erreur : le fichier n'a pas pu etre signe.\n");
+        return;
+    }
 
     // Conversion du fichier binaire signe vers le fichier de sortie en Base64
-    conversion_binaire_chiffre_vers_base64(fichierTempBin, fileOut);
+    if (!conversion_binaire_chiffre_vers_base64(fichierTempBin, fileOut)) {
+        remove(fichierTempBin);
+        fprintf(stderr, "Erreur : la signature n'a pas pu etre encodee.\n");
+        return;
+    }
 
     // Supprimer le fichier binaire temporaire
     remove(fichierTempBin);
@@ -590,39 +656,54 @@ static void verifysign(const char *fileIn, const char *fileSign, const char *key
         return;
     }
 
-    // Fichier temporaire pour recevoir la signature decodee (binaire) et le texte reconstruit
     const char *fichierTempBin = "temp_sign_decoded.bin";
     const char *fichierTempRestitue = "temp_restitue.txt";
 
-    // Decodage de la signature Base64 vers du binaire
-    conversion_base64_vers_binaire_chiffre(fileSign, fichierTempBin);
-
-    // Dechiffrement/Verification de la signature binaire avec la CLe PUBLIQUE
-    dechiffrage_bloc_fichier(fichierTempBin, fichierTempRestitue, it->paireCle.pubKey);
-
-    // Comparaison du fichier d'origine (fileIn) et du fichier restitue (fichierTempRestitue)
-    FILE *fOrig = openFile(fileIn, "rb");
-    FILE *fRest = openFile(fichierTempRestitue, "rb");
-
-    int valide = 1;
-    if (fOrig == NULL || fRest == NULL) {
-        valide = 0;
-    } else {
-        int c1, c2;
-        do {
-            c1 = fgetc(fOrig);
-            c2 = fgetc(fRest);
-            if (c1 != c2) {
-                valide = 0;
-                break;
-            }
-        } while (c1 != EOF && c2 != EOF);
+    if (!conversion_base64_vers_binaire_chiffre(fileSign, fichierTempBin)) {
+        fprintf(stderr, "ECHEC : La signature est INVALIDE ou le fichier a ete altere.\n");
+        return;
     }
 
-    if (fOrig) closeFile(fOrig);
-    if (fRest) closeFile(fRest);
+    if (!dechiffrage_bloc_fichier(fichierTempBin, fichierTempRestitue, it->paireCle.pubKey)) {
+        remove(fichierTempBin);
+        remove(fichierTempRestitue);
+        fprintf(stderr, "ECHEC : La signature est INVALIDE ou le fichier a ete altere.\n");
+        return;
+    }
 
-    // Nettoyage des fichiers temporaires
+    FILE *fOrig = fopen(fileIn, "rb");
+    if (fOrig == NULL) {
+        perror(fileIn);
+        remove(fichierTempBin);
+        remove(fichierTempRestitue);
+        return;
+    }
+
+    FILE *fRest = fopen(fichierTempRestitue, "rb");
+    if (fRest == NULL) {
+        perror(fichierTempRestitue);
+        fclose(fOrig);
+        remove(fichierTempBin);
+        remove(fichierTempRestitue);
+        return;
+    }
+
+    int valide = fgetc(fRest) != EOF && !ferror(fRest);
+    rewind(fRest);
+    int c1;
+    int c2;
+    while (valide && (c1 = fgetc(fOrig)) != EOF) {
+        c2 = fgetc(fRest);
+        if (c1 != c2) {
+            valide = 0;
+        }
+    }
+    if (ferror(fOrig) || ferror(fRest) || fgetc(fRest) != EOF) {
+        valide = 0;
+    }
+
+    fclose(fOrig);
+    fclose(fRest);
     remove(fichierTempBin);
     remove(fichierTempRestitue);
 
@@ -695,25 +776,65 @@ static void addcontacts (liste_contact_t* listeContacts, char* id) {
     }
 
     contact_t* nouveauContact = calloc(1, sizeof(contact_t));
+    if (nouveauContact == NULL) {
+        fprintf(stderr, "Erreur : allocation du contact impossible.\n");
+        return;
+    }
     nouveauContact->id = malloc(strlen(id)+1);
-    strcpy(nouveauContact->id, id);
     nouveauContact->listeCles = creerListeCles();
     nouveauContact->nom = malloc(21 * sizeof(char));
     nouveauContact->prenom = malloc(21 * sizeof(char));
     nouveauContact->commentaire = malloc(21 * sizeof(char));
+    if (nouveauContact->id == NULL || nouveauContact->listeCles == NULL ||
+        nouveauContact->nom == NULL || nouveauContact->prenom == NULL ||
+        nouveauContact->commentaire == NULL) {
+        fprintf(stderr, "Erreur : allocation des informations du contact impossible.\n");
+        free(nouveauContact->id);
+        free(nouveauContact->nom);
+        free(nouveauContact->prenom);
+        free(nouveauContact->commentaire);
+        libererListeCle(nouveauContact->listeCles);
+        free(nouveauContact);
+        return;
+    }
+    strcpy(nouveauContact->id, id);
 
     printf("==========Menu de Saisie==========\n");
     printf("Entrez le nom du contact (20 caracteres max): ");
-    scanf("%20s", nouveauContact->nom);
-    while (getchar() != '\n');
+    if (!lireTokenSaisie(nouveauContact->nom, 21)) {
+        fprintf(stderr, "Erreur : saisie du nom interrompue.\n");
+        free(nouveauContact->id);
+        free(nouveauContact->nom);
+        free(nouveauContact->prenom);
+        free(nouveauContact->commentaire);
+        libererListeCle(nouveauContact->listeCles);
+        free(nouveauContact);
+        return;
+    }
 
     printf("Entrez le prenom du contact (20 caracteres max): ");
-    scanf("%20s", nouveauContact->prenom);
-    while (getchar() != '\n');
+    if (!lireTokenSaisie(nouveauContact->prenom, 21)) {
+        fprintf(stderr, "Erreur : saisie du prenom interrompue.\n");
+        free(nouveauContact->id);
+        free(nouveauContact->nom);
+        free(nouveauContact->prenom);
+        free(nouveauContact->commentaire);
+        libererListeCle(nouveauContact->listeCles);
+        free(nouveauContact);
+        return;
+    }
 
     printf("Ajouter un commentaire (20 caracteres max): ");
-    scanf("%20s", nouveauContact->commentaire);
-    while (getchar() != '\n');
+    if (!lireTokenSaisie(nouveauContact->commentaire, 21)) {
+        fprintf(stderr, "Erreur : saisie du commentaire interrompue.\n");
+        free(nouveauContact->id);
+        free(nouveauContact->nom);
+        free(nouveauContact->prenom);
+        free(nouveauContact->commentaire);
+        libererListeCle(nouveauContact->listeCles);
+        free(nouveauContact);
+        return;
+    }
 
     nouveauContact->precedent = listeContacts->sentinelle->precedent;
     nouveauContact->suivant = listeContacts->sentinelle;
@@ -752,45 +873,70 @@ static void modifycontact(liste_contact_t *listeContacts, const char *id) {
     printf("4. Annuler\n");
     printf("Choix : ");
 
-    int choix = 0;
-    if (scanf("%d", &choix) != 1) {
-        while (getchar() != '\n');
+    char saisie[32];
+    if (!lireTokenSaisie(saisie, sizeof(saisie))) {
+        fprintf(stderr, "Erreur : saisie du choix interrompue.\n");
+        return;
+    }
+    errno = 0;
+    char *finSaisie;
+    long valeurChoix = strtol(saisie, &finSaisie, 10);
+    if (errno == ERANGE || finSaisie == saisie || *finSaisie != '\0' ||
+        valeurChoix < INT_MIN || valeurChoix > INT_MAX) {
         printf("Choix invalide.\n");
         return;
     }
-    while (getchar() != '\n'); // Nettoyage du tampon
+    int choix = (int)valeurChoix;
 
-    char buffer[100];
+    char buffer[21];
     switch (choix) {
         case 1:
             printf("Nouveau nom (20 caracteres max) : ");
-            if (scanf("%20s", buffer) == 1) {
-                free(it->nom);
-                it->nom = malloc(strlen(buffer) + 1);
-                strcpy(it->nom, buffer);
-                printf("Nom mis a jour avec succes.\n");
+            if (!lireTokenSaisie(buffer, sizeof(buffer))) {
+                fprintf(stderr, "Erreur : saisie du nom interrompue.\n");
+                return;
             }
-            while (getchar() != '\n');
+            char *nouveauNom = malloc(strlen(buffer) + 1);
+            if (nouveauNom == NULL) {
+                fprintf(stderr, "Erreur : allocation du nom impossible.\n");
+                return;
+            }
+            strcpy(nouveauNom, buffer);
+            free(it->nom);
+            it->nom = nouveauNom;
+            printf("Nom mis a jour avec succes.\n");
             break;
         case 2:
             printf("Nouveau prenom (20 caracteres max) : ");
-            if (scanf("%20s", buffer) == 1) {
-                free(it->prenom);
-                it->prenom = malloc(strlen(buffer) + 1);
-                strcpy(it->prenom, buffer);
-                printf("Prenom mis a jour avec succes.\n");
+            if (!lireTokenSaisie(buffer, sizeof(buffer))) {
+                fprintf(stderr, "Erreur : saisie du prenom interrompue.\n");
+                return;
             }
-            while (getchar() != '\n');
+            char *nouveauPrenom = malloc(strlen(buffer) + 1);
+            if (nouveauPrenom == NULL) {
+                fprintf(stderr, "Erreur : allocation du prenom impossible.\n");
+                return;
+            }
+            strcpy(nouveauPrenom, buffer);
+            free(it->prenom);
+            it->prenom = nouveauPrenom;
+            printf("Prenom mis a jour avec succes.\n");
             break;
         case 3:
             printf("Nouveau commentaire (20 caracteres max) : ");
-            if (scanf("%20s", buffer) == 1) {
-                free(it->commentaire);
-                it->commentaire = malloc(strlen(buffer) + 1);
-                strcpy(it->commentaire, buffer);
-                printf("Commentaire mis a jour avec succes.\n");
+            if (!lireTokenSaisie(buffer, sizeof(buffer))) {
+                fprintf(stderr, "Erreur : saisie du commentaire interrompue.\n");
+                return;
             }
-            while (getchar() != '\n');
+            char *nouveauCommentaire = malloc(strlen(buffer) + 1);
+            if (nouveauCommentaire == NULL) {
+                fprintf(stderr, "Erreur : allocation du commentaire impossible.\n");
+                return;
+            }
+            strcpy(nouveauCommentaire, buffer);
+            free(it->commentaire);
+            it->commentaire = nouveauCommentaire;
+            printf("Commentaire mis a jour avec succes.\n");
             break;
         case 4:
             printf("Modification annulee.\n");
@@ -827,18 +973,16 @@ static void addkeys(liste_contact_t *listeContacts, const char *id) {
     char type[20];
 
     printf("Nom de la cle (keyid) : ");
-    if (scanf("%49s", keyId) != 1) {
-        while (getchar() != '\n');
+    if (!lireTokenSaisie(keyId, sizeof(keyId))) {
+        fprintf(stderr, "Erreur : saisie du keyid interrompue.\n");
         return;
     }
-    while (getchar() != '\n');
 
     printf("Type de la cle (\"crypt\" ou \"sign\") : ");
-    if (scanf("%19s", type) != 1) {
-        while (getchar() != '\n');
+    if (!lireTokenSaisie(type, sizeof(type))) {
+        fprintf(stderr, "Erreur : saisie du type interrompue.\n");
         return;
     }
-    while (getchar() != '\n');
 
     if (strcmp(type, "crypt") != 0 && strcmp(type, "sign") != 0) {
         fprintf(stderr, "Type invalide. Les types autorises sont 'crypt' ou 'sign'.\n");
@@ -848,6 +992,10 @@ static void addkeys(liste_contact_t *listeContacts, const char *id) {
     // Verifier si la cle existe deja chez ce contact
     if (it->listeCles == NULL) {
         it->listeCles = creerListeCles();
+        if (it->listeCles == NULL) {
+            fprintf(stderr, "Erreur : allocation de la liste de cles impossible.\n");
+            return;
+        }
     } else {
         cles_t *kIt = it->listeCles->sentinelle->suivant;
         while (kIt != it->listeCles->sentinelle) {
@@ -940,9 +1088,9 @@ static void certify(const liste_cles_t *listeCles, const liste_contact_t *listeC
     char nomFichier[150];
     snprintf(nomFichier, sizeof(nomFichier), "%s_req.cert", id);
 
-    FILE *fSortie = openFile(nomFichier, "w");
+    FILE *fSortie = fopen(nomFichier, "w");
     if (fSortie == NULL) {
-        fprintf(stderr, "Erreur : Impossible de creer le fichier '%s'.\n", nomFichier);
+        perror(nomFichier);
         return;
     }
 
@@ -954,7 +1102,10 @@ static void certify(const liste_cles_t *listeCles, const liste_contact_t *listeC
     fprintf(fSortie, "PUB_N: %016lx\n", clef->paireCle.pubKey.N);
     fprintf(fSortie, "END CERTIFICATE REQUEST\n");
 
-    closeFile(fSortie);
+    if (fclose(fSortie) != 0) {
+        fprintf(stderr, "Erreur lors de la fermeture du fichier '%s'.\n", nomFichier);
+        return;
+    }
 
     fprintf(stdout, "Requete de certification generee avec succes dans '%s'.\n", nomFichier);
 }
@@ -978,9 +1129,9 @@ static void revoke(const liste_cles_t *listeCles, const liste_contact_t *listeCo
     char nomFichier[150];
     snprintf(nomFichier, sizeof(nomFichier), "%s_req.revoke", id);
 
-    FILE *fSortie = openFile(nomFichier, "w");
+    FILE *fSortie = fopen(nomFichier, "w");
     if (fSortie == NULL) {
-        fprintf(stderr, "Erreur : Impossible de creer le fichier '%s'.\n", nomFichier);
+        perror(nomFichier);
         return;
     }
 
@@ -991,7 +1142,10 @@ static void revoke(const liste_cles_t *listeCles, const liste_contact_t *listeCo
     fprintf(fSortie, "REASON: Key compromised or user requested revocation\n");
     fprintf(fSortie, "END REVOCATION REQUEST\n");
 
-    closeFile(fSortie);
+    if (fclose(fSortie) != 0) {
+        fprintf(stderr, "Erreur lors de la fermeture du fichier '%s'.\n", nomFichier);
+        return;
+    }
 
     fprintf(stdout, "Requete de revocation generee avec succes dans '%s'.\n", nomFichier);
 }
@@ -999,21 +1153,56 @@ static void revoke(const liste_cles_t *listeCles, const liste_contact_t *listeCo
 
 /// 9. Persistance (Sauvegarde et Chargement)
 
+static FILE *ouvrirSauvegardeProtegee(const char *fichierSortie) {
+    int descripteur = open(fichierSortie, O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK,
+                           S_IRUSR | S_IWUSR);
+    if (descripteur < 0) {
+        perror(fichierSortie);
+        return NULL;
+    }
+
+    struct stat informations;
+    if (fstat(descripteur, &informations) != 0) {
+        perror(fichierSortie);
+        close(descripteur);
+        return NULL;
+    }
+    if (!S_ISREG(informations.st_mode)) {
+        fprintf(stderr, "Erreur : le fichier de sauvegarde doit etre un fichier regulier.\n");
+        close(descripteur);
+        return NULL;
+    }
+
+    if (fchmod(descripteur, S_IRUSR | S_IWUSR) != 0) {
+        perror("fchmod sauvegarde");
+        close(descripteur);
+        return NULL;
+    }
+    if (ftruncate(descripteur, 0) != 0) {
+        perror("ftruncate sauvegarde");
+        close(descripteur);
+        return NULL;
+    }
+
+    FILE *sortie = fdopen(descripteur, "w");
+    if (sortie == NULL) {
+        perror("fdopen sauvegarde");
+        close(descripteur);
+        return NULL;
+    }
+    return sortie;
+}
 
 static void save(const liste_cles_t *listeCles, const liste_contact_t *listeContacts, const char *fichierSortie) {
     /// \brief Commande 'save' : sauvegarde sur disque l'ensemble des cles globales et de l'annuaire des contacts avec leurs cles
-    if (listeCles == NULL || listeContacts == NULL)
+    if (listeCles == NULL || listeContacts == NULL || fichierSortie == NULL)
     {
         fprintf(stderr, "Erreur : Listes invalides pour la sauvegarde.\n");
         return;
     }
 
-    FILE *sortie = openFile(fichierSortie, "w");
-    if (sortie == NULL)
-    {
-        fprintf(stderr, "Erreur lors de l'ouverture du fichier '%s'.\n", fichierSortie);
-        return;
-    }
+    FILE *sortie = ouvrirSauvegardeProtegee(fichierSortie);
+    if (sortie == NULL) return;
 
     // 1. Sauvegarde des cles globales
     cles_t *itKey = listeCles->sentinelle->suivant;
@@ -1052,15 +1241,20 @@ static void save(const liste_cles_t *listeCles, const liste_contact_t *listeCont
         itContact = itContact->suivant;
     }
 
-    closeFile(sortie);
+    int succes = !ferror(sortie);
+    if (fclose(sortie) != 0) succes = 0;
+    if (!succes) {
+        fprintf(stderr, "Erreur lors de l'ecriture du fichier '%s'.\n", fichierSortie);
+        return;
+    }
     printf("Sauvegarde effectuee dans '%s'.\n", fichierSortie);
 }
 
 static void savepub(const liste_cles_t *listeCles, const liste_contact_t* listeContacts, 
                     const char *keyId, const char *fichierSortie) {
     /// \brief Commande 'savepub' : exporte la cle publique associee a un keyId (ou "idcontact/keyid") dans un fichier au format Base64
-    if (listeCles == NULL || listeCles->nb_elem == 0) {
-        fprintf(stderr, "Aucune clef chargee dans le programme.\n");
+    if (keyId == NULL) {
+        fprintf(stderr, "Erreur : Identifiant de cle requis.\n");
         return;
     }
 
@@ -1071,23 +1265,109 @@ static void savepub(const liste_cles_t *listeCles, const liste_contact_t* listeC
         return;
     }
 
-    sauvegarder_cle_publique_base64(it->paireCle.pubKey, fichierSortie);
+    if (!sauvegarder_cle_publique_base64(it->paireCle.pubKey, fichierSortie)) {
+        fprintf(stderr, "Erreur : la cle publique '%s' n'a pas pu etre sauvegardee.\n", keyId);
+        return;
+    }
 
     printf("Cle publique '%s' sauvegardee dans '%s'.\n", keyId, fichierSortie);
 }
 
+static char *copierChaine(const char *texte) {
+    size_t taille = strlen(texte) + 1;
+    char *copie = malloc(taille);
+    if (copie != NULL) memcpy(copie, texte, taille);
+    return copie;
+}
+
+static void detacherCle(liste_cles_t *liste, cles_t *cle) {
+    cle->precedent->suivant = cle->suivant;
+    cle->suivant->precedent = cle->precedent;
+    --liste->nb_elem;
+}
+
+static void ajouterCleFin(liste_cles_t *liste, cles_t *cle) {
+    cle->precedent = liste->sentinelle->precedent;
+    cle->suivant = liste->sentinelle;
+    cle->precedent->suivant = cle;
+    liste->sentinelle->precedent = cle;
+    ++liste->nb_elem;
+}
+
+static cles_t *chercherCleLocale(liste_cles_t *liste, const char *keyId) {
+    for (cles_t *it = liste->sentinelle->suivant; it != liste->sentinelle; it = it->suivant) {
+        if (strcmp(it->keyId, keyId) == 0) return it;
+    }
+    return NULL;
+}
+
+static contact_t *chercherContact(liste_contact_t *liste, const char *id) {
+    for (contact_t *it = liste->sentinelle->suivant; it != liste->sentinelle; it = it->suivant) {
+        if (strcmp(it->id, id) == 0) return it;
+    }
+    return NULL;
+}
+
+static void detacherContact(liste_contact_t *liste, contact_t *contact) {
+    contact->precedent->suivant = contact->suivant;
+    contact->suivant->precedent = contact->precedent;
+    --liste->nb_contacts;
+}
+
+static void ajouterContactFin(liste_contact_t *liste, contact_t *contact) {
+    contact->precedent = liste->sentinelle->precedent;
+    contact->suivant = liste->sentinelle;
+    contact->precedent->suivant = contact;
+    liste->sentinelle->precedent = contact;
+    ++liste->nb_contacts;
+}
+
+static void detruireCle(cles_t *cle) {
+    free(cle->keyId);
+    free(cle->type);
+    free(cle);
+}
+
+static void fusionnerCles(liste_cles_t *destination, liste_cles_t *source,
+                          size_t *doublonsIgnores) {
+    while (source->nb_elem > 0) {
+        cles_t *cle = source->sentinelle->suivant;
+        detacherCle(source, cle);
+        if (chercherCleLocale(destination, cle->keyId) != NULL) {
+            ++*doublonsIgnores;
+            detruireCle(cle);
+        } else {
+            ajouterCleFin(destination, cle);
+        }
+    }
+}
+
+static int typeCleValide(const char *type) {
+    return strcmp(type, "crypt") == 0 || strcmp(type, "sign") == 0;
+}
+
 static void load(liste_cles_t *listeCles, liste_contact_t *listeContacts, const char *fichierEntree) {
     /// \brief Commande 'load' : charge et reconstruit la liste des cles globales ainsi que l'annuaire des contacts depuis un fichier de sauvegarde
-    if (listeCles == NULL || listeContacts == NULL)
+    if (listeCles == NULL || listeContacts == NULL || fichierEntree == NULL)
     {
-        fprintf(stderr, "Erreur : Listes invalides pour le chargement.\n");
+        fprintf(stderr, "Erreur : listes et fichier valides requis pour le chargement.\n");
         return;
     }
 
-    FILE *entree = openFile(fichierEntree, "r");
+    FILE *entree = fopen(fichierEntree, "r");
     if (entree == NULL)
     {
-        fprintf(stderr, "Erreur lors de l'ouverture du fichier '%s'.\n", fichierEntree);
+        perror(fichierEntree);
+        return;
+    }
+
+    liste_cles_t *clesChargees = creerListeCles();
+    liste_contact_t *contactsCharges = creerListeContacts();
+    if (clesChargees == NULL || contactsCharges == NULL) {
+        fprintf(stderr, "Erreur : allocation impossible pour le chargement.\n");
+        libererListeCle(clesChargees);
+        libererListeContacts(contactsCharges);
+        fclose(entree);
         return;
     }
 
@@ -1095,95 +1375,146 @@ static void load(liste_cles_t *listeCles, liste_contact_t *listeContacts, const 
     char keyId[100], type[20];
     char id[100], nom[50], prenom[50], comm[100];
     uint64_t pubE, pubN, privE, privN;
+    size_t doublonsIgnores = 0;
+    int valide = 1;
 
-    while (fscanf(entree, "%19s", tag) == 1)
-    {
+    for (;;) {
+        int lu = fscanf(entree, "%19s", tag);
+        if (lu == EOF) {
+            if (ferror(entree)) valide = 0;
+            break;
+        }
+        if (lu != 1) {
+            valide = 0;
+            break;
+        }
         if (strcmp(tag, "KEY") == 0)
         {
-            if (fscanf(entree, "%99s %19s %lx %lx %lx %lx", keyId, type, &pubE, &pubN, &privE, &privN) == 6)
-            {
-                cles_t *nouvelleCle = malloc(sizeof(cles_t));
-                if (nouvelleCle != NULL)
-                {
-                    nouvelleCle->keyId = malloc(strlen(keyId) + 1);
-                    nouvelleCle->type = malloc(strlen(type) + 1);
-                    strcpy(nouvelleCle->keyId, keyId);
-                    strcpy(nouvelleCle->type, type);
-
-                    nouvelleCle->paireCle.pubKey.E = pubE;
-                    nouvelleCle->paireCle.pubKey.N = pubN;
-                    nouvelleCle->paireCle.privKey.E = privE;
-                    nouvelleCle->paireCle.privKey.N = privN;
-
-                    nouvelleCle->precedent = listeCles->sentinelle->precedent;
-                    nouvelleCle->suivant = listeCles->sentinelle;
-                    listeCles->sentinelle->precedent->suivant = nouvelleCle;
-                    listeCles->sentinelle->precedent = nouvelleCle;
-                    listeCles->nb_elem++;
-                }
+            if (fscanf(entree, "%99s %19s %lx %lx %lx %lx", keyId, type, &pubE, &pubN, &privE, &privN) != 6 ||
+                !typeCleValide(type)) {
+                valide = 0;
+                break;
             }
+                cles_t *existante = clesChargees->sentinelle->suivant;
+                while (existante != clesChargees->sentinelle &&
+                       strcmp(existante->keyId, keyId) != 0) {
+                    existante = existante->suivant;
+                }
+                if (existante != clesChargees->sentinelle) {
+                    doublonsIgnores++;
+                    continue;
+                }
+
+                keyPair_t paire = {{pubE, pubN}, {privE, privN}};
+                cles_t *nouvelleCle = creerCleValeur(keyId, type, paire);
+                if (nouvelleCle == NULL) {
+                    valide = 0;
+                    break;
+                }
+                ajouterCleFin(clesChargees, nouvelleCle);
         }
         else if (strcmp(tag, "CONTACT") == 0)
         {
             if (fscanf(entree, "%99s %49s %49s %99s %99s %19s %lx %lx %lx %lx",
-                       id, nom, prenom, comm, keyId, type, &pubE, &pubN, &privE, &privN) == 10)
-            {
+                       id, nom, prenom, comm, keyId, type, &pubE, &pubN, &privE, &privN) != 10 ||
+                (strcmp(keyId, "NONE") != 0 && !typeCleValide(type))) {
+                valide = 0;
+                break;
+            }
                 // Recherche si le contact existe deja dans la liste
-                contact_t *cIt = listeContacts->sentinelle->suivant;
-                while (cIt != listeContacts->sentinelle && strcmp(cIt->id, id) != 0)
+                contact_t *cIt = contactsCharges->sentinelle->suivant;
+                while (cIt != contactsCharges->sentinelle && strcmp(cIt->id, id) != 0)
                 {
                     cIt = cIt->suivant;
                 }
 
-                if (cIt == listeContacts->sentinelle)
+                if (cIt == contactsCharges->sentinelle)
                 {
                     // Creation d'un nouveau contact
-                    cIt = calloc(1, sizeof(contact_t));
-                    cIt->id = malloc(strlen(id) + 1);
-                    cIt->nom = malloc(strlen(nom) + 1);
-                    cIt->prenom = malloc(strlen(prenom) + 1);
-                    cIt->commentaire = malloc(strlen(comm) + 1);
-                    strcpy(cIt->id, id);
-                    strcpy(cIt->nom, nom);
-                    strcpy(cIt->prenom, prenom);
-                    strcpy(cIt->commentaire, comm);
+                    cIt = calloc(1, sizeof(*cIt));
+                    if (cIt == NULL) {
+                        valide = 0;
+                        break;
+                    }
+                    cIt->id = copierChaine(id);
+                    cIt->nom = copierChaine(nom);
+                    cIt->prenom = copierChaine(prenom);
+                    cIt->commentaire = copierChaine(comm);
                     cIt->listeCles = creerListeCles();
-
-                    cIt->precedent = listeContacts->sentinelle->precedent;
-                    cIt->suivant = listeContacts->sentinelle;
-                    listeContacts->sentinelle->precedent->suivant = cIt;
-                    listeContacts->sentinelle->precedent = cIt;
-                    listeContacts->nb_contacts++;
+                    if (cIt->id == NULL || cIt->nom == NULL || cIt->prenom == NULL ||
+                        cIt->commentaire == NULL || cIt->listeCles == NULL) {
+                        free(cIt->id);
+                        free(cIt->nom);
+                        free(cIt->prenom);
+                        free(cIt->commentaire);
+                        libererListeCle(cIt->listeCles);
+                        free(cIt);
+                        valide = 0;
+                        break;
+                    }
+                    ajouterContactFin(contactsCharges, cIt);
                 }
 
                 // Ajout de la cle si le contact a des cles enregistrees
                 if (strcmp(keyId, "NONE") != 0)
                 {
-                    cles_t *nouvelleCle = malloc(sizeof(cles_t));
-                    if (nouvelleCle != NULL)
-                    {
-                        nouvelleCle->keyId = malloc(strlen(keyId) + 1);
-                        nouvelleCle->type = malloc(strlen(type) + 1);
-                        strcpy(nouvelleCle->keyId, keyId);
-                        strcpy(nouvelleCle->type, type);
+                    cles_t *existante = cIt->listeCles->sentinelle->suivant;
+                    while (existante != cIt->listeCles->sentinelle &&
+                           strcmp(existante->keyId, keyId) != 0) {
+                        existante = existante->suivant;
+                    }
 
-                        nouvelleCle->paireCle.pubKey.E = pubE;
-                        nouvelleCle->paireCle.pubKey.N = pubN;
-                        nouvelleCle->paireCle.privKey.E = privE;
-                        nouvelleCle->paireCle.privKey.N = privN;
-
-                        nouvelleCle->precedent = cIt->listeCles->sentinelle->precedent;
-                        nouvelleCle->suivant = cIt->listeCles->sentinelle;
-                        cIt->listeCles->sentinelle->precedent->suivant = nouvelleCle;
-                        cIt->listeCles->sentinelle->precedent = nouvelleCle;
-                        cIt->listeCles->nb_elem++;
+                    if (existante != cIt->listeCles->sentinelle) {
+                        doublonsIgnores++;
+                    } else {
+                        keyPair_t paire = {{pubE, pubN}, {privE, privN}};
+                        cles_t *nouvelleCle = creerCleValeur(keyId, type, paire);
+                        if (nouvelleCle == NULL) {
+                            valide = 0;
+                            break;
+                        }
+                        ajouterCleFin(cIt->listeCles, nouvelleCle);
                     }
                 }
-            }
+        } else {
+            valide = 0;
+            break;
         }
     }
 
-    closeFile(entree);
+    if (fclose(entree) != 0) valide = 0;
+    if (!valide) {
+        fprintf(stderr, "Erreur : fichier '%s' mal forme ou impossible a lire; chargement annule.\n",
+                fichierEntree);
+        libererListeCle(clesChargees);
+        libererListeContacts(contactsCharges);
+        return;
+    }
+
+    fusionnerCles(listeCles, clesChargees, &doublonsIgnores);
+    while (contactsCharges->nb_contacts > 0) {
+        contact_t *contactCharge = contactsCharges->sentinelle->suivant;
+        detacherContact(contactsCharges, contactCharge);
+        contact_t *contactExistant = chercherContact(listeContacts, contactCharge->id);
+        if (contactExistant == NULL) {
+            ajouterContactFin(listeContacts, contactCharge);
+        } else {
+            fusionnerCles(contactExistant->listeCles, contactCharge->listeCles,
+                          &doublonsIgnores);
+            free(contactCharge->id);
+            free(contactCharge->nom);
+            free(contactCharge->prenom);
+            free(contactCharge->commentaire);
+            libererListeCle(contactCharge->listeCles);
+            free(contactCharge);
+        }
+    }
+
+    libererListeCle(clesChargees);
+    libererListeContacts(contactsCharges);
+    if (doublonsIgnores > 0) {
+        printf("%zu entree(s) en double ignoree(s).\n", doublonsIgnores);
+    }
     printf("Chargement effectue depuis '%s'.\n", fichierEntree);
 }
 
@@ -1199,18 +1530,32 @@ void interprete() {
     int taille;
     liste_cles_t* listeCles = creerListeCles();
     liste_contact_t* listeContacts = creerListeContacts();
+    if (listeCles == NULL || listeContacts == NULL) {
+        fprintf(stderr, "Erreur : allocation impossible pour initialiser l'interpreteur.\n");
+        libererListeCle(listeCles);
+        libererListeContacts(listeContacts);
+        return;
+    }
 
     do {
         taille = 0;
         printf("IT> ");
 
         //Recuperation de l'entree utilisateur
-        fgets(entree_usr, 200, stdin);
+        if (fgets(entree_usr, sizeof(entree_usr), stdin) == NULL) {
+            if (ferror(stdin)) perror("stdin");
+            break;
+        }
         char* position_newline = strchr(entree_usr, '\n');
         if (position_newline != NULL)
             *position_newline = '\0';
-        else
-            while(getchar() != '\n' );
+        else if (strlen(entree_usr) == sizeof(entree_usr) - 1) {
+            int caractere;
+            while ((caractere = getchar()) != '\n' && caractere != EOF) {
+            }
+            fprintf(stderr, "Commande trop longue; elle a ete ignoree.\n");
+            continue;
+        }
 
         //Separation de l'entree en commande arg arg ...
         arg = strtok(entree_usr, " ");
@@ -1337,4 +1682,3 @@ void interprete() {
     libererListeCle(listeCles);
     libererListeContacts(listeContacts);
 }
-

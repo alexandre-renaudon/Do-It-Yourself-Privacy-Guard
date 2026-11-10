@@ -87,7 +87,14 @@ static void tester_fichier(const uint8_t *donnees, size_t taille, int numero)
 
     chiffrageBlocFichier(fichierOriginal, fichierChiffre, pubKey);
 
-    dechiffrage_bloc_fichier(fichierChiffre, fichierDechiffre, privKey);
+    if (!dechiffrage_bloc_fichier(fichierChiffre, fichierDechiffre, privKey))
+    {
+        printf("[ECHEC] Cas fichier %d : dechiffrement signale une erreur\n", numero);
+        remove(fichierOriginal);
+        remove(fichierChiffre);
+        remove(fichierDechiffre);
+        return;
+    }
 
     uint8_t *resultat = malloc(taille);
 
@@ -224,10 +231,14 @@ static void tester_conversion_base64(
 
     /* Test Base64 -> binaire */
 
-    conversion_base64_vers_binaire_chiffre(
-        fichierBase64,
-        fichierFinal
-    );
+    if (!conversion_base64_vers_binaire_chiffre(fichierBase64, fichierFinal))
+    {
+        printf("[ECHEC] Cas %d : Base64 -> Binaire signale une erreur\n", numero);
+        remove(fichierOriginal);
+        remove(fichierBase64);
+        remove(fichierFinal);
+        return;
+    }
 
     f = openFile(fichierFinal, "rb");
 
@@ -286,7 +297,102 @@ static void test_conversion_base64(void)
     tester_conversion_base64(cas5, sizeof(cas5), "AP8QgA==", 8, 5);
 }
 
+static int test_entrees_invalides(void)
+{
+    int nbEchecs = 0;
+    const char *fichierBase64 = "tests/test_base64_invalide.txt";
+    const char *fichierBinaire = "tests/test_base64_invalide.bin";
+    const char *fichierChiffre = "tests/test_chiffre_incomplet.bin";
+    const char *fichierDechiffre = "tests/test_dechiffre_incomplet.bin";
+
+    FILE *f = fopen(fichierBase64, "wb");
+    if (f == NULL)
+    {
+        perror(fichierBase64);
+        return 1;
+    }
+    fputs("AA=A", f);
+    fclose(f);
+
+    f = fopen(fichierBinaire, "wb");
+    if (f == NULL)
+    {
+        perror(fichierBinaire);
+        remove(fichierBase64);
+        return 1;
+    }
+    fputs("keep", f);
+    fclose(f);
+
+    if (!conversion_base64_vers_binaire_chiffre(fichierBase64, fichierBinaire))
+    {
+        printf("[OK] Base64 mal forme refuse sans ecraser le fichier de sortie\n");
+    }
+    else
+    {
+        printf("[ECHEC] Base64 mal forme accepte\n");
+        nbEchecs++;
+    }
+
+    f = fopen(fichierBinaire, "rb");
+    char contenu[5] = {0};
+    size_t taille = f != NULL ? fread(contenu, 1, sizeof(contenu) - 1, f) : 0;
+    if (f != NULL) fclose(f);
+    if (taille == 4 && memcmp(contenu, "keep", 4) == 0)
+    {
+        printf("[OK] La sortie reste intacte quand le Base64 est invalide\n");
+    }
+    else
+    {
+        printf("[ECHEC] La sortie est modifiee malgre un Base64 invalide\n");
+        nbEchecs++;
+    }
+
+    f = fopen(fichierChiffre, "wb");
+    if (f == NULL)
+    {
+        perror(fichierChiffre);
+        remove(fichierBase64);
+        remove(fichierBinaire);
+        return nbEchecs + 1;
+    }
+    uint64_t tailleOriginale = 4;
+    fwrite(&tailleOriginale, sizeof(tailleOriginale), 1, f);
+    fclose(f);
+
+    remove(fichierDechiffre);
+    rsaKey_t cleInutilisee = {1, 17};
+    if (!dechiffrage_bloc_fichier(fichierChiffre, fichierDechiffre, cleInutilisee))
+    {
+        printf("[OK] Fichier chiffre tronque refuse\n");
+    }
+    else
+    {
+        printf("[ECHEC] Fichier chiffre tronque accepte\n");
+        nbEchecs++;
+    }
+
+    f = fopen(fichierDechiffre, "rb");
+    if (f == NULL)
+    {
+        printf("[OK] Aucun fichier de sortie partiel cree en cas d'erreur\n");
+    }
+    else
+    {
+        printf("[ECHEC] Un fichier de sortie partiel a ete cree\n");
+        fclose(f);
+        remove(fichierDechiffre);
+        nbEchecs++;
+    }
+
+    remove(fichierBase64);
+    remove(fichierBinaire);
+    remove(fichierChiffre);
+    return nbEchecs;
+}
+
 int main() {
+    int nbEchecs = 0;
     srand(time(NULL));
 
     logfp =  openFile("./logs/logfp.log","w");
@@ -333,6 +439,12 @@ int main() {
 
     printf("FIN TEST CONVERSION BASE 64\n");
 
+    printf("\n========================================\n");
+    printf("DEBUT TEST ENTREES INVALIDES PHASE 2\n");
+    printf("========================================\n");
+
+    nbEchecs += test_entrees_invalides();
+
     closeFile(logfp);
-    return 0;
+    return nbEchecs == 0 ? 0 : 1;
 }
