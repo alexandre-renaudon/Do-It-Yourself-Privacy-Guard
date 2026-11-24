@@ -1,12 +1,12 @@
 # Avancement du projet : Répartition
 
-## Avancement du projet (PHASE 2-3 : DATE MAX = 10/11)
+## Avancement du projet (PHASE 4-5 : DATE MAX = 08/12)
 
 N'oubliez pas d'installer GMP sur vos pc (Si c'est pas possible, dites le moi et je le mettrais en local dans le projet).
 
 Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 
-### Phase 2 
+### Phase 2
 
 - [x] Mettre à jour le Makefile pour la phase 2 <mark>| **Raf - Terminé -** |</mark>
 
@@ -33,7 +33,7 @@ Pour les tâches suivantes, voir directement le PDF pour avoir le format complet
 Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le pdf interprète, qui liste les différentes fonctions à 
 écrire et utiliser (ex : listkeys [<keyid>] : liste l’ensemble des clefs présentes en donnant leur identificateur et leur type => implémenter la fonction dans phase3.c, et l'appeler dans la fonction de l'interprète en fonction de ce que l'user entre comme commande). 
 
-- [ ] Création de l'interprète de commandes: 
+- [x] Création de l'interprète de commandes: 
 	- [x] Gestion des clefs de chiffrement de l’utilisateur (V1.1) : 
 		- [x] quit <mark>| **Raf - Terminé -** | </mark>
   		- [x] listkeys <mark>| **Raf - Terminé -** | </mark>
@@ -41,55 +41,105 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
        	- [x] newkeys <mark>| **Raf - Terminé -** | </mark>
       	- [x] crypt <mark>| **Pierre - Terminé -** | </mark>
   		- [x] uncrypt <mark>| **Pierre - Terminé -**| </mark>
-        	- [x] bin-2b64 <mark>| **Pierre - Terminé -**| </mark>
+        - [x] bin-2b64 <mark>| **Pierre - Terminé -**| </mark>
      	- [x] b64-2bin <mark>| **Pierre - Terminé -**| </mark>
       	- [x] save <mark>| **Alex - Terminé** | </mark>
       	- [x] savepub <mark>| **Alex - Terminé** | </mark>
       	- [x] load <mark>| **Alex - Terminé** | </mark>
       	- [x] show <mark>| **Alex - Terminé** | </mark>
-	    - [ ] Gestion des clefs publiques des contacts de l’utilisateur (V2) : <mark>| | </mark>
+	- [x] Gestion des clefs publiques des contacts de l’utilisateur (V2) : 
 		- [x] listcontacts <mark>| ** Raf - Terminé -**| </mark>
   		- [x] addcontact <mark>|**Raf - Terminé -**| </mark>
-    	    - [ ] modifycontact <mark>| **Pierre** | </mark>
-		- [ ] addkeys <mark>|**Pierre**| </mark>
-  		- [ ] rmcontact <mark>|**Pierre**| </mark>
-    	    - [x] rmkeys (étendre la fonction écrite dans le 1.1) <mark>| **Pierre** | </mark>
-     	- [x] save, load, show (étendre la fonction écrite dans le 1.1) <mark>| **Alex** | </mark>
-        - 
+    	- [x] modifycontact <mark>| **Pierre - Terminé** | </mark>
+		- [x] addkeys <mark>|**Pierre - Terminé**| </mark>
+  		- [x] rmcontact <mark>|**Pierre - Terminé**| </mark>
+    	- [x] rmkeys (étendre la fonction écrite dans le 1.1) <mark>| **Pierre - Terminé** | </mark>
+     	- [x] save, load, show (étendre la fonction écrite dans le 1.1) <mark>| **Pierre - Terminé** | </mark>
+  
 
 ### Phase 4
 
-En attente
-
-- [ ] Gestion de l'interprète de commande :
-	- [ ] Gestion des clefs de signature de l’utilisateur (V1.2) <mark>| | </mark>
+- [ ] Gestion des signatures et du SHA-256
+    - [ ] Calculer le digest SHA-256 d'un fichier <mark>| | </mark>
+    - [ ] Adapter la signature et la vérification pour utiliser le digest <mark>| | </mark>
+    - [ ] Gérer la signature d'un digest chiffré <mark>| | </mark>
+    - [ ] Tests de la Phase 4 <mark>| | </mark>
+    - [ ] Mettre à jour le README <mark>| | </mark>
 
 ### Phase 5
 	
-En attente
+- [ ] Mise en place de la blockchain
+    - [ ] Créer les structures de données et initialiser la blockchain <mark>| | </mark>
+    - [ ] Créer le bloc Genesis <mark>| | </mark>
+    - [ ] Gérer la file de transactions <mark>| | </mark>
+    - [ ] Calculer les hash SHA-256 et l'arbre de Merkle <mark>| | </mark>
+    - [ ] Générer et miner les blocs <mark>| | </mark>
+    - [ ] Vérifier l'intégrité de la blockchain <mark>| | </mark>
+    - [ ] Gérer les comptes utilisateurs et les tokens <mark>| | </mark>
+    - [ ] Faire le programme principal <mark>| | </mark>
+    - [ ] Tests de la Phase 5 <mark>| | </mark>
 
-## Github (Obsolète, on reste sur la même branche vu qu'on a commencé comme ça)
+- [ ] Fonctionnalités supplémentaires
+    - [ ] Affichage de la blockchain et des blocs <mark>| | </mark>
+    - [ ] Recherche des clefs et de leurs propriétaires <mark>| | </mark>
+    - [ ] Vérification de la révocation d'une clef <mark>| | </mark>
+    - [ ] Gestion des événements de clefs <mark>| | </mark>
+  
+## Github
+
+Tout le monde travaille directement sur la branche principale `main`.
+
+### Avant de commencer à travailler
+
+Avant de commencer une nouvelle tâche, récupérer les dernières modifications du dépôt :
+
+```sh
+git pull
+```
+
+Cela permet d'éviter de travailler sur une ancienne version du projet.
 
 ### Avant de commit
 
-Avant tout commit et push, il faut supprimer les dossier obj et dir qui seront créés lors du make. Pour ce faire,
-il suffira juste d'utiliser la commande **make clean**.
+Avant tout commit et push, supprimer les fichiers générés par la compilation et les tests :
 
-### Changer de branche
+```sh
+make clean
+```
 
-Avant de pouvoir changer de branche, il faudra probablement d'abord faire un **git fetch origin** lorsque vous êtes sur
-la branche principale.
+Cela évite d'ajouter inutilement au dépôt les fichiers contenus dans les dossiers `obj`, `bin`, `fichiers` et `logs`.
 
-Ensuite, pour pouvoir changer de branche de travail, il faudra utiliser la commande **git checkout nomDeBranche** (dans ce git par exemple, si vous voulez rejoindre la branche **Phase1**, il faudra donc faire **git checkout Phase1**).
+### Commit et push
 
-Une fois ceci fait, le fonctionnement sera comme d'habitude -> git add -> git commit -> git push
+Une fois la tâche terminée et testée :
 
-### Que faire en cas de conflit lors du git push
+```sh
+git status
+git add .
+git commit -m "Description des modifications"
+git push
+```
 
-S'il y a un conflit, c'est que vous êtes en retard par rapport au repo Git. Il peut être dû au fait que quelqu'un d'autre a push ses changement avant vous ou autre.
-Si les changements qui ont eu lieu ne concerne aucun de vos fichiers, un git pull DEVRAIT normalement tout régler. Mais si vous avez effectué des changments au même endroits,
-créés des fonctions du même nom,... Il faudra là aussi faire un git pull, mais aussi dire quels changements il faut garder entre les votre et celui du git pull.
+Il est préférable de faire des commits régulièrement plutôt qu'un seul gros commit contenant beaucoup de modifications.
 
-Si vraiment vous doutez sur comment régler ça, hésitez pas à me demander
+### Que faire en cas de conflit
 
+Si `git push` est refusé parce que le dépôt distant contient de nouvelles modifications, commencer par :
 
+```sh
+git pull
+```
+
+Si les modifications ne concernent pas les mêmes parties du projet, Git devrait normalement effectuer le merge automatiquement.
+
+Si plusieurs personnes ont modifié les mêmes lignes ou les mêmes fonctions, un conflit peut apparaître. Il faut alors vérifier les deux versions et conserver les modifications nécessaires avant de valider le merge.
+
+Une fois les conflits réglés :
+
+```sh
+git add .
+git commit
+git push
+```
+
+En cas de doute sur un conflit, ne pas supprimer ou remplacer directement une version avant d'avoir vérifié les modifications des autres membres du groupe.
