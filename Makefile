@@ -40,6 +40,8 @@ OBJ_TEST_PHASE3 = $(OBJDIR)/testsPhase3.o $(filter-out $(OBJDIR)/main.o,$(OBJ_PH
 
 #Source for phase 4
 
+OBJ_PHASE4 =  $(OBJDIR)/testsPhase4.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o $(OBJDIR)/other_base64.o $(OBJDIR)/utils.o $(OBJDIR)/int2char.o $(OBJDIR)/phase2.o $(OBJDIR)/phase3.o $(OBJDIR)/phase4.o $(OBJDIR)/sha256.o
+
 #Make commands
 
 all : $(BINDIR)/main $(FILEDIR) $(LOGDIR)
@@ -59,12 +61,17 @@ $(BINDIR)/testsPhase3 : $(OBJ_TEST_PHASE3) | $(BINDIR)
 phase3-test : $(BINDIR)/main $(BINDIR)/testsPhase3 | $(FILEDIR) $(LOGDIR)
 	./$(BINDIR)/testsPhase3
 	
+phase4 : $(OBJ_PHASE4) | $(BINDIR) $(FILEDIR) $(LOGDIR)
+	$(CC) -o $(BINDIR)/phase4 $(OBJ_PHASE4) -lgmp
 	
 #lgmp = link to libgmp
 
 #Compilation
 
 $(OBJDIR)/%.o : $(SRCDIR)/outils/%.c | $(OBJDIR)
+	$(CC) -o $@ -c $< $(CFLAGS)
+
+$(OBJDIR)/%.o : $(SRCDIR)/outils/Sha256/Sha256/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS)
 	
 $(OBJDIR)/%.o : $(SRCDIR)/Phase1/%.c | $(OBJDIR)
@@ -75,6 +82,9 @@ $(OBJDIR)/%.o : $(SRCDIR)/Phase2/%.c | $(OBJDIR)
 	
 $(OBJDIR)/%.o : $(SRCDIR)/Phase3/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS) 
+
+$(OBJDIR)/%.o : $(SRCDIR)/Phase4/%.c | $(OBJDIR)
+	$(CC) -o $@ -c $< $(CFLAGS)
 	
 $(OBJDIR)/%.o : $(TESTDIR)/%.c | $(OBJDIR)
 	$(CC) -o $@ -c $< $(CFLAGS)
@@ -87,7 +97,7 @@ $(OBJDIR) $(BINDIR) $(FILEDIR) $(LOGDIR) :
 	
 #Nettoyage
 
-.PHONY: all phase1 phase2 phase3-test clean
+.PHONY: all phase1 phase2 phase3-test phase4 clean
 
 clean: 
 	rm -f $(OBJDIR)/*.o
