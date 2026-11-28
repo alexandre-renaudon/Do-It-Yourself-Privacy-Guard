@@ -80,10 +80,10 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
     - [ ] Tests de la Phase 5 <mark>| | </mark>
 
 - [ ] Fonctionnalités supplémentaires
-    - [ ] Affichage de la blockchain et des blocs <mark>| | </mark>
-    - [ ] Recherche des clefs et de leurs propriétaires <mark>| | </mark>
-    - [ ] Vérification de la révocation d'une clef <mark>| | </mark>
-    - [ ] Gestion des événements de clefs <mark>| | </mark>
+    - [ ] Affichage de la blockchain et des blocs <mark>|abnatta | </mark>
+    - [ ] Recherche des clefs et de leurs propriétaires <mark>|abnatta | </mark>
+    - [ ] Vérification de la révocation d'une clef <mark>|abnatta | </mark>
+    - [ ] Gestion des événements de clefs <mark>|abnatta | </mark>
   
 ## Github
 
