@@ -72,9 +72,9 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
     - [ ] Créer les structures de données et initialiser la blockchain <mark>| **Pierre** | </mark>
     - [ ] Créer le bloc Genesis <mark>| **Pierre** | </mark>
     - [ ] Gérer la file de transactions <mark>| **Pierre** | </mark>
-    - [ ] Calculer les hash SHA-256 et l'arbre de Merkle <mark>| | </mark>
-    - [ ] Générer et miner les blocs <mark>| | </mark>
-    - [ ] Vérifier l'intégrité de la blockchain <mark>| | </mark>
+    - [ ] Calculer les hash SHA-256 et l'arbre de Merkle <mark>|abnatta | </mark>
+    - [ ] Générer et miner les blocs <mark>|abnatta | </mark>
+    - [ ] Vérifier l'intégrité de la blockchain <mark>|abnatta | </mark>
     - [ ] Gérer les comptes utilisateurs et les tokens <mark>| | </mark>
     - [ ] Faire le programme principal <mark>| | </mark>
     - [ ] Tests de la Phase 5 <mark>| | </mark>
