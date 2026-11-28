@@ -1,15 +1,16 @@
-#ifndef __BC_DEFINES__
-#define __BC_DEFINES__
-// Header donné à titre indicatif (en clair vous pouvez l'ignorer et faire le vôtre)
+#ifndef BC_RSA_H_INCLUDED
+#define BC_RSA_H_INCLUDED
+// Header donné à titre indicatif (en clair vous pouvez l'ignorer et faire le votre)
 //
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <assert.h>
 #include <stdbool.h>
 #include <string.h>
 #include <time.h>
-#include "sha256.h"
-#include "sha256_utils.h"
+#include "Sha256/Sha256/sha256.h"
+#include "Sha256/Sha256/sha256_utils.h"
 
 #define MAX_BUF 1024
 #define MAX_STRING 64
@@ -60,7 +61,7 @@ typedef struct transaction {
 
 typedef struct account {
   char user[MAX_STRING];
-	uint32 solde;
+	uint32_t solde;
 } Account;
 
-#endif // __BC_DEFINES__
+#endif // BC_RSA_H_INCLUDED
