@@ -69,9 +69,9 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
 ### Phase 5
 	
 - [ ] Mise en place de la blockchain
-    - [ ] Créer les structures de données et initialiser la blockchain <mark>| | </mark>
-    - [ ] Créer le bloc Genesis <mark>| | </mark>
-    - [ ] Gérer la file de transactions <mark>| | </mark>
+    - [ ] Créer les structures de données et initialiser la blockchain <mark>| **Pierre** | </mark>
+    - [ ] Créer le bloc Genesis <mark>| **Pierre** | </mark>
+    - [ ] Gérer la file de transactions <mark>| **Pierre** | </mark>
     - [ ] Calculer les hash SHA-256 et l'arbre de Merkle <mark>| | </mark>
     - [ ] Générer et miner les blocs <mark>| | </mark>
     - [ ] Vérifier l'intégrité de la blockchain <mark>| | </mark>
