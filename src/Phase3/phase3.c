@@ -1,4 +1,5 @@
 #include "phase3.h"
+#include "../Phase4/phase4.h"
 
 static int lireTokenSaisie(char *destination, size_t capacite) {
     if (destination == NULL || capacite == 0) return 0;
@@ -613,7 +614,7 @@ static void signtext(const char *fileIn, const char *keyId, const char *fileOut,
 
     // Signature du fichier par bloc avec la CLe PRIVeE
     // (Utilise votre fonction d'origine pour chiffrer avec la clef privee)
-    if (!chiffrageBlocFichier(fileIn, fichierTempBin, it->paireCle.privKey)) {
+    if (!signerFichierSHA(fileIn, fichierTempBin, it->paireCle.privKey)) {
         remove(fichierTempBin);
         fprintf(stderr, "Erreur : le fichier n'a pas pu etre signe.\n");
         return;
@@ -656,56 +657,37 @@ static void verifysign(const char *fileIn, const char *fileSign, const char *key
         return;
     }
 
-    const char *fichierTempBin = "temp_sign_decoded.bin";
-    const char *fichierTempRestitue = "temp_restitue.txt";
+    /* Creer un temporaire unique pour la signature binaire. */
+    char fichierTempBin[] = "fichiers/verification_signature_XXXXXX";
+    int descripteur = mkstemp(fichierTempBin);
 
-    if (!conversion_base64_vers_binaire_chiffre(fileSign, fichierTempBin)) {
+    if (descripteur < 0)
+    {
+        perror("Creation du fichier temporaire");
+        return;
+    }
+
+    if (close(descripteur) != 0)
+    {
+        perror("Fermeture du fichier temporaire");
+        remove(fichierTempBin);
+        return;
+    }
+
+    /* Retrouver la signature binaire depuis le Base64. */
+    if (!conversion_base64_vers_binaire_chiffre(fileSign, fichierTempBin))
+    {
+        remove(fichierTempBin);
         fprintf(stderr, "ECHEC : La signature est INVALIDE ou le fichier a ete altere.\n");
         return;
     }
 
-    if (!dechiffrage_bloc_fichier(fichierTempBin, fichierTempRestitue, it->paireCle.pubKey)) {
-        remove(fichierTempBin);
-        remove(fichierTempRestitue);
-        fprintf(stderr, "ECHEC : La signature est INVALIDE ou le fichier a ete altere.\n");
-        return;
-    }
-
-    FILE *fOrig = fopen(fileIn, "rb");
-    if (fOrig == NULL) {
-        perror(fileIn);
-        remove(fichierTempBin);
-        remove(fichierTempRestitue);
-        return;
-    }
-
-    FILE *fRest = fopen(fichierTempRestitue, "rb");
-    if (fRest == NULL) {
-        perror(fichierTempRestitue);
-        fclose(fOrig);
-        remove(fichierTempBin);
-        remove(fichierTempRestitue);
-        return;
-    }
-
-    int valide = fgetc(fRest) != EOF && !ferror(fRest);
-    rewind(fRest);
-    int c1;
-    int c2;
-    while (valide && (c1 = fgetc(fOrig)) != EOF) {
-        c2 = fgetc(fRest);
-        if (c1 != c2) {
-            valide = 0;
-        }
-    }
-    if (ferror(fOrig) || ferror(fRest) || fgetc(fRest) != EOF) {
-        valide = 0;
-    }
-
-    fclose(fOrig);
-    fclose(fRest);
+    /* Comparer le digest du fichier au digest signe. */
+    int valide = verifierSignatureSHA(
+        fileIn, fichierTempBin, it->paireCle.pubKey
+    );
     remove(fichierTempBin);
-    remove(fichierTempRestitue);
+
 
     // Affichage du resultat
     if (valide) {
