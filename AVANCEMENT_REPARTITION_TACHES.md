@@ -69,15 +69,15 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
 ### Phase 5
 	
 - [ ] Mise en place de la blockchain
-    - [ ] Créer les structures de données et initialiser la blockchain <mark>| **Pierre** | </mark>
-    - [ ] Créer le bloc Genesis <mark>| **Pierre** | </mark>
-    - [ ] Gérer la file de transactions <mark>| **Pierre** | </mark>
+    - [x] Créer les structures de données et initialiser la blockchain <mark>| **Pierre - Terminé** | </mark>
+    - [x] Créer le bloc Genesis <mark>| **Pierre - Terminé** | </mark>
+    - [x] Gérer la file de transactions <mark>| **Pierre - Terminé** | </mark>
     - [ ] Calculer les hash SHA-256 et l'arbre de Merkle <mark>|abnatta | </mark>
     - [ ] Générer et miner les blocs <mark>|abnatta | </mark>
     - [ ] Vérifier l'intégrité de la blockchain <mark>|abnatta | </mark>
-    - [ ] Gérer les comptes utilisateurs et les tokens <mark>| | </mark>
-    - [ ] Faire le programme principal <mark>| | </mark>
-    - [ ] Tests de la Phase 5 <mark>| | </mark>
+    - [ ] Gérer les comptes utilisateurs et les tokens <mark>| **Pierre** | </mark>
+    - [ ] Faire le programme principal <mark>| **Pierre** | </mark>
+    - [ ] Tests de la Phase 5 <mark>| **Pierre - En cours** | </mark>
 
 - [ ] Fonctionnalités supplémentaires
     - [ ] Affichage de la blockchain et des blocs <mark>|abnatta | </mark>

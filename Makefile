@@ -44,7 +44,7 @@ OBJ_PHASE4 =  $(OBJDIR)/testsPhase4.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $
 
 #Source for phase 5
 
-OBJ_PHASE5 = $(OBJDIR)/testsPhase5.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o $(OBJDIR)/other_base64.o $(OBJDIR)/utils.o $(OBJDIR)/int2char.o $(OBJDIR)/phase2.o $(OBJDIR)/phase3.o $(OBJDIR)/phase4.o $(OBJDIR)/phase5.o $(OBJDIR)/sha256.o
+OBJ_PHASE5 = $(OBJDIR)/testsPhase5.o $(OBJDIR)/phase5.o $(OBJDIR)/sha256.o
 
 #Make commands
 
