@@ -58,10 +58,12 @@ static int calculerHashBloc(const Block *bloc, BYTE hashHex[HASHLENGTH])
     if (bloc == NULL || hashHex == NULL)
         return 0;
 
-    longueur = snprintf(contenu, sizeof(contenu), "%d|%lld|%s|%s|%ld",
+        longueur = snprintf(contenu, sizeof(contenu), "%d|%lld|%s|%s|%d|%.*s|%.*s|%ld",
                         bloc->index, (long long)bloc->timestamp,
                         (const char *)bloc->previousHash,
-                        (const char *)bloc->merkleTree, bloc->nonce);
+                        (const char *)bloc->merkleTree,bloc->nbTx,
+                        MAX_STRING - 1,bloc->minerName,
+                        MAX_STRING - 1, bloc->comment, bloc->nonce);
     if (longueur < 0 || (size_t)longueur >= sizeof(contenu))
         return 0;
 
