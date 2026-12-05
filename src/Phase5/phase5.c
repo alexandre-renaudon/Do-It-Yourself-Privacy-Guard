@@ -21,6 +21,67 @@ static void calculerHash(const BYTE *donnees, size_t longueur, BYTE hashHex[HASH
         snprintf((char *)&hashHex[2 * i], 3, "%02x", (unsigned int)hash[i]);
 }
 
+static int hashHexadecimalValide(const BYTE hash[HASHLENGTH])
+{
+    if (hash == NULL || memchr(hash, '\0', HASHLENGTH) == NULL ||
+        strlen((const char *)hash) != HASHLENGTH - 1)
+        return 0;
+
+    for (size_t i = 0; i < HASHLENGTH - 1; i++)
+    {
+        BYTE caractere = hash[i];
+        if (!((caractere >= '0' && caractere <= '9') ||
+              (caractere >= 'a' && caractere <= 'f')))
+            return 0;
+    }
+
+    return 1;
+}
+
+static size_t longueurBornee(const char *texte, size_t maximum)
+{
+    size_t longueur = 0;
+
+    while (longueur < maximum && texte[longueur] != '\0')
+        longueur++;
+
+    return longueur;
+}
+
+static int ajouterChampTexte(char *tampon, size_t capacite, size_t *position,
+                             const char *texte, size_t longueur)
+{
+    if (tampon == NULL || position == NULL || texte == NULL ||
+        *position > capacite)
+        return 0;
+
+    int prefixe = snprintf(tampon + *position, capacite - *position, "%zu:", longueur);
+    if (prefixe < 0 || (size_t)prefixe >= capacite - *position)
+        return 0;
+
+    *position += (size_t)prefixe;
+    if (capacite - *position < longueur + 2)
+        return 0;
+
+    memcpy(tampon + *position, texte, longueur);
+    *position += longueur;
+    tampon[(*position)++] = ';';
+    tampon[*position] = '\0';
+    return 1;
+}
+
+static int ajouterChampNombre(char *tampon, size_t capacite, size_t *position,
+                              long long valeur)
+{
+    char nombre[32];
+    int longueur = snprintf(nombre, sizeof(nombre), "%lld", valeur);
+
+    if (longueur < 0 || (size_t)longueur >= sizeof(nombre))
+        return 0;
+
+    return ajouterChampTexte(tampon, capacite, position, nombre, (size_t)longueur);
+}
+
 /**
  * @brief Alloue une copie d'une chaîne facultative.
  * @param texte Texte source, ou NULL.
@@ -53,21 +114,35 @@ static char *copierTexte(const char *texte)
 static int calculerHashBloc(const Block *bloc, BYTE hashHex[HASHLENGTH])
 {
     char contenu[MAX_BUF];
-    int longueur;
+    size_t position = 0;
+    size_t longueurMineur;
+    size_t longueurCommentaire;
 
     if (bloc == NULL || hashHex == NULL)
         return 0;
 
-        longueur = snprintf(contenu, sizeof(contenu), "%d|%lld|%s|%s|%d|%.*s|%.*s|%ld",
-                        bloc->index, (long long)bloc->timestamp,
-                        (const char *)bloc->previousHash,
-                        (const char *)bloc->merkleTree,bloc->nbTx,
-                        MAX_STRING - 1,bloc->minerName,
-                        MAX_STRING - 1, bloc->comment, bloc->nonce);
-    if (longueur < 0 || (size_t)longueur >= sizeof(contenu))
+    if (!hashHexadecimalValide(bloc->previousHash) ||
+        !hashHexadecimalValide(bloc->merkleTree))
         return 0;
 
-    calculerHash((const BYTE *)contenu, (size_t)longueur, hashHex);
+    longueurMineur = longueurBornee(bloc->minerName, sizeof(bloc->minerName));
+    longueurCommentaire = longueurBornee(bloc->comment, sizeof(bloc->comment));
+
+    if (!ajouterChampNombre(contenu, sizeof(contenu), &position, bloc->index) ||
+        !ajouterChampNombre(contenu, sizeof(contenu), &position, (long long)bloc->timestamp) ||
+        !ajouterChampTexte(contenu, sizeof(contenu), &position,
+                           (const char *)bloc->previousHash, HASHLENGTH - 1) ||
+        !ajouterChampTexte(contenu, sizeof(contenu), &position,
+                           (const char *)bloc->merkleTree, HASHLENGTH - 1) ||
+        !ajouterChampNombre(contenu, sizeof(contenu), &position, bloc->nbTx) ||
+        !ajouterChampTexte(contenu, sizeof(contenu), &position,
+                           bloc->minerName, longueurMineur) ||
+        !ajouterChampTexte(contenu, sizeof(contenu), &position,
+                           bloc->comment, longueurCommentaire) ||
+        !ajouterChampNombre(contenu, sizeof(contenu), &position, bloc->nonce))
+        return 0;
+
+    calculerHash((const BYTE *)contenu, position, hashHex);
     return 1;
 }
 
@@ -272,106 +347,16 @@ void detruireFileTransactions(TransactionQueue *file)
 }
 
 /*
- * TODO PHASE 5 — Question 4 : hashes des transactions, des blocs et Merkle
+ * TODO PHASE 5 — Question 5 : compléter la boucle de certification
  *
- * - Serialiser chaque transaction de façon déterministe (champs fixes et
- *   chaînes préfixées par leur longueur), puis calculer son txid. Le modèle
- *   de bc_rsa.h indique txid = hash(hash(transaction)).
- * - Ajouter les fonctions indicatives suivantes. Elles doivent appeler
- *   calculerHash() pour hacher les octets sérialisés au lieu de réécrire
- *   SHA-256 :
- *
- *   static int calculerHashTransaction(Transaction *transaction);
- *   static int calculerRacineMerkle(const Slist *transactions, int nbTx,
- *                                   BYTE racine[HASHLENGTH]);
- *
- * - Pour l'arbre de Merkle, hacher les txid des feuilles, concaténer puis
- *   hacher les paires de noeuds; si un niveau contient un nombre impair de
- *   noeuds, dupliquer le dernier, comme décrit dans rsa_bc.txt.
- * - Compléter calculerHashBloc() pour sérialiser tous les champs qui
- *   définissent le bloc, puis hacher ce contenu avec calculerHash(). Le hash
- *   du bloc doit inclure son hash précédent et sa racine de Merkle.
- * - Phase4 : calculerSHA() ne traite que le contenu d'un fichier; ce n'est
- *   pas la bonne fonction pour les structures en mémoire. Les fonctions de
- *   signature signerFichierSHA() et verifierSignatureSHA() ne sont pas
- *   nécessaires aux questions 4, 5 ou 6. La primitive SHA-256 sous-jacente
- *   est déjà appelée par calculerHash().
- *
- * TODO PHASE 5 — Question 5 : minage et création de blocs
- *
- * - Construire un bloc depuis les transactions en attente, en respectant
- *   MAXTX. Préparer son index, son horodatage, le hash précédent, le mineur,
- *   la liste de transactions, le nombre de transactions et la racine de
- *   Merkle.
- * - Miner le bloc en faisant varier le nonce jusqu'à ce que le hash commence
- *   par blockchain->difficulty caractères '0'. Ne pas appliquer cette
- *   preuve de travail au genesis non miné.
- * - Ajouter le bloc à la fin de la blockchain seulement après la réussite
- *   de sa construction et de son minage; préserver les transactions en file
- *   si une étape échoue.
- * - La boucle principale doit choisir un mineur parmi les utilisateurs,
- *   vérifier les transactions et créditer la récompense du mineur en tokens
- *   (strictement inférieure au coût N payé par le demandeur).
- *
- *   static int minerBloc(Block *bloc, int difficulte);
- *   static int creerEtAjouterBloc(Blockchain *blockchain,
- *                                 TransactionQueue *file,
- *                                 const char *nomMineur);
- *
- * TODO PHASE 5 — Question 6 : vérification d'intégrité
- *
- * - Vérifier que la liste commence par le genesis attendu et que les comptes
- *   de blocs et de transactions correspondent aux éléments réellement liés.
- * - Recalculer le hash de chaque transaction, la racine de Merkle et le hash
- *   de chaque bloc; comparer les valeurs recalculées aux champs stockés.
- * - Pour chaque bloc après le genesis, vérifier l'index, le lien
- *   previousHash vers le hash du bloc précédent et la difficulté de minage.
- * - Retourner un statut d'échec explicite au premier élément incohérent et
- *   ne pas modifier la blockchain pendant la vérification.
- *
- *   static int verifierIntegriteBlockchain(const Blockchain *blockchain);
- *
- * Les signatures ci-dessus sont des indications de conception.
+ * Le minage et l'ajout d'un bloc sont implémentés ci-dessous. Il reste à
+ * gérer le choix aléatoire du mineur parmi les utilisateurs, la vérification
+ * des transactions et les soldes : débiter le coût N au demandeur, vérifier
+ * qu'il peut le payer, puis créditer au mineur une récompense n strictement
+ * inférieure à N. Le sujet principal ne demande pas de signature des
+ * transactions; les fonctions de signature de Phase 4 ne sont donc pas
+ * nécessaires ici.
  */
-
-static size_t longueurBornee(const char *texte, size_t maximum)
-{
-    size_t longueur = 0;
-
-    while (longueur < maximum && texte[longueur] != '\0')
-        longueur++;
-
-    return longueur;
-}
-
-static int ajouterChampTexte(char *tampon, size_t capacite, size_t *position,
-                             const char *texte, size_t longueur)
-{
-    int ecrit = snprintf(tampon + *position, capacite - *position, "%zu:", longueur);
-
-    if (ecrit < 0 || (size_t)ecrit >= capacite - *position)
-        return 0;
-
-    *position += (size_t)ecrit;
-    if (longueur + 1 >= capacite - *position)
-        return 0;
-
-    memcpy(tampon + *position, texte, longueur);
-    *position += longueur;
-    tampon[(*position)++] = ';';
-    return 1;
-}
-
-static int ajouterChampNombre(char *tampon, size_t capacite, size_t *position, long long valeur)
-{
-    int ecrit = snprintf(tampon + *position, capacite - *position, "%lld;", valeur);
-
-    if (ecrit < 0 || (size_t)ecrit >= capacite - *position)
-        return 0;
-
-    *position += (size_t)ecrit;
-    return 1;
-}
 
 static int calculerTxid(const Transaction *transaction, BYTE txid[HASHLENGTH])
 {
@@ -394,7 +379,8 @@ static int calculerTxid(const Transaction *transaction, BYTE txid[HASHLENGTH])
     size_t capacite = lExpediteur + lDestinataire + lType + lCle + lSignature + lCommentaire + 256;
     char *contenu = malloc(capacite);
     size_t position = 0;
-    BYTE premierHash[HASHLENGTH];
+    BYTE premierHash[SHA256_BLOCK_SIZE];
+    BYTE secondHash[SHA256_BLOCK_SIZE];
 
     if (contenu == NULL)
         return 0;
@@ -412,10 +398,18 @@ static int calculerTxid(const Transaction *transaction, BYTE txid[HASHLENGTH])
         return 0;
     }
 
-    calculerHash((const BYTE *)contenu, position, premierHash);
+    SHA256_CTX contexte;
+    sha256_init(&contexte);
+    sha256_update(&contexte, (const BYTE *)contenu, position);
+    sha256_final(&contexte, premierHash);
     free(contenu);
 
-    calculerHash(premierHash, HASHLENGTH - 1, txid);
+    sha256_init(&contexte);
+    sha256_update(&contexte, premierHash, sizeof(premierHash));
+    sha256_final(&contexte, secondHash);
+    for (size_t i = 0; i < SHA256_BLOCK_SIZE; i++)
+        snprintf((char *)&txid[2 * i], 3, "%02x", (unsigned int)secondHash[i]);
+
     return 1;
 }
 
@@ -700,9 +694,13 @@ static int verifierBloc(const Block *bloc, const Block *precedent, int position,
 
 int verifierIntegriteBlockchain(const Blockchain *blockchain)
 {
-    if (blockchain == NULL || blockchain->blocklist == NULL || blockchain->nbBlocks <= 0)
+    if (blockchain == NULL ||
+        blockchain->difficulty < 0 ||
+        blockchain->difficulty > SHA256_BLOCK_SIZE * 2 ||
+        blockchain->blocklist == NULL ||
+        blockchain->nbBlocks <= 0)
     {
-        fprintf(stderr, "Blockchain invalide : aucun bloc (le genesis est absent).\n");
+        fprintf(stderr, "Blockchain invalide : difficulte ou genesis invalide.\n");
         return 0;
     }
 

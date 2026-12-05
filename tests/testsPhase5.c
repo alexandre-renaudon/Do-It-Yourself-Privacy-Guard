@@ -163,6 +163,96 @@ static int testerFileTransactions(void)
 }
 
 /**
+ * @brief Vérifie la sérialisation des hashes et les contrôles d'intégrité.
+ * @return Nombre de tests réussis dans ce groupe.
+ */
+static int testerHashesEtIntegrite(void)
+{
+    int okAvant = nbOK;
+    Transaction transaction = {0};
+    transaction.timestamp = 1;
+    transaction.txAmount = 2;
+    transaction.typeTx = "N";
+    transaction.Key = "K";
+    transaction.Signature = "S";
+    transaction.adSender[0] = 'A';
+    transaction.adReceiver[0] = 'B';
+    transaction.comment[0] = 'C';
+
+    verifier("Calcul du txid en double SHA-256 binaire",
+             calculerHashTransaction(&transaction) &&
+             strcmp((const char *)transaction.txid,
+                    "bae01d949dc8bb3df92b563acfddf9f232b8be4623aefc21c5ffd936fea926a4") == 0);
+
+    Slist transactionNoeud = { .info = &transaction, .next = NULL };
+    BYTE racine[HASHLENGTH];
+    verifier("Racine Merkle d'une transaction egale a son txid",
+             calculerRacineMerkle(&transactionNoeud, 1, racine) &&
+             memcmp(racine, transaction.txid, HASHLENGTH) == 0);
+
+    BYTE racineVide[HASHLENGTH];
+    verifier("Racine Merkle vide est le hash SHA-256 du vide",
+             calculerRacineMerkle(NULL, 0, racineVide) &&
+             strcmp((const char *)racineVide,
+                    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") == 0);
+
+    Block premier = {0};
+    Block second = {0};
+    memset(premier.previousHash, '0', HASHLENGTH - 1);
+    premier.previousHash[HASHLENGTH - 1] = '\0';
+    memset(premier.merkleTree, '0', HASHLENGTH - 1);
+    premier.merkleTree[HASHLENGTH - 1] = '\0';
+    memcpy(second.previousHash, premier.previousHash, HASHLENGTH);
+    memcpy(second.merkleTree, premier.merkleTree, HASHLENGTH);
+    premier.index = second.index = 1;
+    premier.timestamp = second.timestamp = 123;
+    premier.nbTx = second.nbTx = 1;
+    premier.nonce = second.nonce = 0;
+    snprintf(premier.minerName, sizeof(premier.minerName), "%s", "alice|x");
+    snprintf(premier.comment, sizeof(premier.comment), "%s", "y");
+    snprintf(second.minerName, sizeof(second.minerName), "%s", "alice");
+    snprintf(second.comment, sizeof(second.comment), "%s", "x|y");
+
+    int hashesCalculables = minerBloc(&premier, 0) && minerBloc(&second, 0);
+    verifier("Separateurs dans les champs ne rendent pas la serialisation ambigue",
+             hashesCalculables &&
+             memcmp(premier.blockHash, second.blockHash, HASHLENGTH) != 0);
+
+    Block hashMalForme = {0};
+    memset(hashMalForme.previousHash, 'x', sizeof(hashMalForme.previousHash));
+    memset(hashMalForme.merkleTree, '0', HASHLENGTH - 1);
+    hashMalForme.merkleTree[HASHLENGTH - 1] = '\0';
+    verifier("Hash de bloc sans terminateur nul refuse sans debordement",
+             !minerBloc(&hashMalForme, 0));
+
+    Blockchain blockchain = {0};
+    int initialisationOK = initialiserBlockchain(&blockchain, DIFFICULTY);
+    verifier("Blockchain genesis valide acceptee par le controle d'integrite",
+             initialisationOK && verifierIntegriteBlockchain(&blockchain));
+
+    if (initialisationOK)
+    {
+        int difficulteInitiale = blockchain.difficulty;
+        blockchain.difficulty = -1;
+        verifier("Difficulte negative refusee meme avec le seul genesis",
+                 !verifierIntegriteBlockchain(&blockchain));
+        blockchain.difficulty = SHA256_BLOCK_SIZE * 2 + 1;
+        verifier("Difficulte superieure a 64 refusee meme avec le seul genesis",
+                 !verifierIntegriteBlockchain(&blockchain));
+        blockchain.difficulty = difficulteInitiale;
+
+        Block *genesis = blockchain.blocklist->info;
+        memset(genesis->previousHash, 'x', sizeof(genesis->previousHash));
+        verifier("Hash precedent genesis mal forme refuse",
+                 !verifierIntegriteBlockchain(&blockchain));
+
+        detruireBlockchain(&blockchain);
+    }
+
+    return nbOK - okAvant;
+}
+
+/**
  * @brief Exécute les tests d'initialisation et de gestion de la file Phase 5.
  * @return 0 si tous les tests réussissent, 1 sinon.
  */
@@ -172,9 +262,11 @@ int main(void)
 
     int nbBlockchain = testerInitialisationBlockchain();
     int nbFile = testerFileTransactions();
+    int nbHashes = testerHashesEtIntegrite();
 
     printf("\nBILAN PHASE 5 : %d/%d tests reussis\n", nbOK, nbTests);
     printf("  Blockchain : %d tests reussis\n", nbBlockchain);
     printf("  File : %d tests reussis\n", nbFile);
+    printf("  Hashs et integrite : %d tests reussis\n", nbHashes);
     return nbOK == nbTests ? 0 : 1;
 }
