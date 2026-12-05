@@ -155,6 +155,75 @@ static void testSignaturesSHA(void)
     printf("===== FIN DES TESTS : signatures SHA-256 (%d/%d OK) =====\n", nbOK - okAvant, nbTests - testsAvant);
 }
 
+static void testDigestChiffreSHA(void)
+{
+    int testsAvant = nbTests;
+    int okAvant = nbOK;
+
+    puts("\n===== DEBUT DES TESTS : digest chiffre et signe =====");
+
+    rsaKey_t clePubliqueChiffrement = {
+        .E = 65537ULL,
+        .N = 1000036000099ULL
+    };
+
+    rsaKey_t clePriveeChiffrement = {
+        .E = 983264276609ULL,
+        .N = 1000036000099ULL
+    };
+
+    rsaKey_t clePubliqueSignature = {
+        .E = 65537ULL,
+        .N = 1000076001443ULL
+    };
+
+    rsaKey_t clePriveeSignature = {
+        .E = 135887498393ULL,
+        .N = 1000076001443ULL
+    };
+
+    const char *nomMessage = "fichiers/test_digest_chiffre_message.txt";
+    const char *nomDigestChiffre = "fichiers/test_digest_chiffre.bin";
+    const char *nomSignature = "fichiers/test_digest_chiffre_signature.bin";
+
+    const char *original = "Message original";
+    const char *modifie = "Message modifie";
+
+    int preparationOK = ecrireFichierTest(nomMessage, original, strlen(original));
+
+    if (!preparationOK)
+    {
+        verifier("Preparation du message de test", 0);
+    }
+    else
+    {
+        int signatureOK = signerDigestChiffreSHA(nomMessage, nomDigestChiffre, nomSignature, clePubliqueChiffrement, clePriveeSignature) == 1;
+
+        verifier("Creation du digest chiffre et signe", signatureOK);
+
+        if (signatureOK)
+        {
+            verifier("Digest chiffre et signe valide accepte", verifierDigestChiffreSHA(nomMessage, nomSignature, clePubliqueSignature, clePriveeChiffrement) == 1);
+
+            verifier("Mauvaise cle publique de signature refusee", verifierDigestChiffreSHA(nomMessage, nomSignature, clePubliqueChiffrement, clePriveeChiffrement) == 0);
+
+            verifier("Mauvaise cle privee de chiffrement refusee", verifierDigestChiffreSHA(nomMessage, nomSignature, clePubliqueSignature, clePriveeSignature) == 0);
+
+            int modificationOK = ecrireFichierTest(nomMessage, modifie, strlen(modifie));
+
+            verifier("Message modifie refuse", modificationOK && verifierDigestChiffreSHA(nomMessage, nomSignature, clePubliqueSignature, clePriveeChiffrement) == 0);
+
+            int restaurationOK = ecrireFichierTest(nomMessage, original, strlen(original));
+
+            int troncatureOK = ecrireFichierTest(nomSignature, "", 0);
+
+            verifier("Signature tronquee refusee", restaurationOK && troncatureOK && verifierDigestChiffreSHA(nomMessage, nomSignature, clePubliqueSignature, clePriveeChiffrement) == 0);
+        }
+    }
+
+    printf("===== FIN DES TESTS : digest chiffre et signe (%d/%d OK) =====\n", nbOK - okAvant, nbTests - testsAvant);
+}
+
 int main(void)
 {
     logfp = fopen("logs/testsPhase4.log", "w");
@@ -176,6 +245,12 @@ int main(void)
     puts("==================================================");
 
     testSignaturesSHA();
+
+    puts("\n==================================================");
+    puts("GROUPE 3 : SIGNATURE D'UN DIGEST CHIFFRE");
+    puts("==================================================");
+
+    testDigestChiffreSHA();
 
     if (fclose(logfp) != 0)
     {

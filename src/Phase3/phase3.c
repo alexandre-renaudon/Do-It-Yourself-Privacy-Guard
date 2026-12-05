@@ -552,9 +552,12 @@ static void help(void) {
     printf("bin-2b64 <fileIn> <fileOut>                   : convertit un fichier binaire en base 64\n");
     printf("b64-2bin <fileIn> <fileOut>                   : convertit un fichier base 64 en binaire\n\n");
 
-    printf("--- Signature et certification ---\n");
+    printf("--- Signature, hash et certification ---\n");
     printf("signtext <fileIn> <keyid> <fileOut>           : signe un fichier avec la clef privee (type sign), resultat en base 64\n");
-    printf("verifysign <fileIn> <fileSign> <keyid>        : verifie la signature d'un fichier avec la clef publique (type sign)\n");
+    printf("verifysign <fileIn> <fileSign> <keyid|idcontact/idclef> : verifie la signature d'un fichier avec la clef publique (type sign)\n");
+    printf("sha256 <fileIn>                               : affiche le digest SHA-256 du fichier\n");
+    printf("signcrypt <fileIn> <digestBin> <signatureBin> <cleCrypt> <cleSign> : chiffre le digest puis le signe, sorties binaires\n");
+    printf("verifycrypt <fileIn> <signatureBin> <cleSign> <cleCrypt> : verifie et dechiffre le digest signe\n");
     printf("certify <id>                                  : genere une requete de certification (<id>_req.cert)\n");
     printf("revoke <id>                                   : genere une requete de revocation (<id>_req.revoke)\n\n");
 
@@ -570,7 +573,7 @@ static void help(void) {
     printf("quit                                          : quitte l'interprete\n");
 }
 
-/// 6. Commandes de signature électronique
+/// 6. Commandes de signature électronique et de hash
 
 static void signtext(const char *fileIn, const char *keyId, const char *fileOut, const liste_cles_t* listeCles) {
     /// \brief Signe un fichier texte avec la clef privee de type "sign" et enregistre en Base64
@@ -633,20 +636,13 @@ static void signtext(const char *fileIn, const char *keyId, const char *fileOut,
     fprintf(stdout, "Fichier '%s' signe avec succes. Signature sauvegardee dans '%s' (Base64).\n", fileIn, fileOut);
 }
 
-static void verifysign(const char *fileIn, const char *fileSign, const char *keyId, const liste_cles_t* listeCles) {
-    /// \brief Verifie la signature en Base64 d'un fichier avec la cle publique de type "sign"
-    if (listeCles == NULL || listeCles->nb_elem == 0) {
-        fprintf(stderr, "Erreur : Aucune cle chargee dans le programme.\n");
-        return;
-    }
+static void verifysign(const char *fileIn, const char *fileSign, const char *keyId, const liste_cles_t* listeCles, const liste_contact_t* listeContacts) {
+    /// \brief Verifie la signature en Base64 avec une cle publique personnelle ou de contact, de type "sign"
 
-    // Recherche de la cle dans la liste
-    cles_t *it = listeCles->sentinelle->suivant;
-    while (it != listeCles->sentinelle && strcmp(it->keyId, keyId) != 0) {
-        it = it->suivant;
-    }
+    // Recherche de la cle dans la liste personnelle ou chez un contact
+    cles_t *it = trouverCle(listeCles, listeContacts, keyId);
 
-    if (it == listeCles->sentinelle) {
+    if (it == NULL) {
         fprintf(stderr, "Erreur : Le keyid '%s' n'existe pas.\n", keyId);
         return;
     }
@@ -657,37 +653,31 @@ static void verifysign(const char *fileIn, const char *fileSign, const char *key
         return;
     }
 
-    /* Creer un temporaire unique pour la signature binaire. */
+    // Creer un temporaire unique pour la signature binaire
     char fichierTempBin[] = "fichiers/verification_signature_XXXXXX";
     int descripteur = mkstemp(fichierTempBin);
 
-    if (descripteur < 0)
-    {
+    if (descripteur < 0) {
         perror("Creation du fichier temporaire");
         return;
     }
 
-    if (close(descripteur) != 0)
-    {
+    if (close(descripteur) != 0) {
         perror("Fermeture du fichier temporaire");
         remove(fichierTempBin);
         return;
     }
 
-    /* Retrouver la signature binaire depuis le Base64. */
-    if (!conversion_base64_vers_binaire_chiffre(fileSign, fichierTempBin))
-    {
+    // Retrouver la signature binaire depuis le Base64
+    if (!conversion_base64_vers_binaire_chiffre(fileSign, fichierTempBin)) {
         remove(fichierTempBin);
         fprintf(stderr, "ECHEC : La signature est INVALIDE ou le fichier a ete altere.\n");
         return;
     }
 
-    /* Comparer le digest du fichier au digest signe. */
-    int valide = verifierSignatureSHA(
-        fileIn, fichierTempBin, it->paireCle.pubKey
-    );
+    // Comparer le digest du fichier au digest signe
+    int valide = verifierSignatureSHA(fileIn, fichierTempBin, it->paireCle.pubKey);
     remove(fichierTempBin);
-
 
     // Affichage du resultat
     if (valide) {
@@ -697,7 +687,77 @@ static void verifysign(const char *fileIn, const char *fileSign, const char *key
     }
 }
 
+static void afficherSHA(const char *nomFichier) {
+    /// \brief Affiche le digest SHA-256 d'un fichier
 
+    char digestHex[SHA256_BLOCK_SIZE * 2 + 1];
+
+    if (!calculerSHA(nomFichier, digestHex)) {
+        return;
+    }
+
+    fprintf(stdout, "SHA-256 : %s\n", digestHex);
+}
+
+static void signcrypt(const char *fileIn, const char *fichierDigestChiffre, const char *fichierSignatureBin, const char *keyIdChiffrement, const char *keyIdSignature, const liste_cles_t* listeCles, const liste_contact_t* listeContacts) {
+    /// \brief Chiffre le digest avec une cle publique puis le signe avec une cle privee personnelle
+
+    // Recherche de la cle publique de chiffrement
+    cles_t *cleChiffrement = trouverCle(listeCles, listeContacts, keyIdChiffrement);
+
+    // Recherche de la cle privee personnelle de signature
+    cles_t *cleSignature = trouverCle(listeCles, NULL, keyIdSignature);
+
+    if (cleChiffrement == NULL || cleSignature == NULL) {
+        fprintf(stderr, "Erreur : cle de chiffrement introuvable ou cle personnelle de signature introuvable.\n");
+        return;
+    }
+
+    // Verification des types de clefs
+    if (strcmp(cleChiffrement->type, "crypt") != 0 || strcmp(cleSignature->type, "sign") != 0) {
+        fprintf(stderr, "Erreur : une cle de type 'crypt' et une cle de type 'sign' sont requises.\n");
+        return;
+    }
+
+    // Chiffrement et signature du digest
+    if (!signerDigestChiffreSHA(fileIn, fichierDigestChiffre, fichierSignatureBin, cleChiffrement->paireCle.pubKey, cleSignature->paireCle.privKey)) {
+        fprintf(stderr, "Erreur : creation du digest chiffre et signe impossible.\n");
+        return;
+    }
+
+    fprintf(stdout, "Digest chiffre sauvegarde dans '%s'.\n", fichierDigestChiffre);
+    fprintf(stdout, "Signature binaire sauvegardee dans '%s'.\n", fichierSignatureBin);
+}
+
+static void verifycrypt(const char *fileIn, const char *fichierSignatureBin, const char *keyIdSignature, const char *keyIdChiffrement, const liste_cles_t* listeCles, const liste_contact_t* listeContacts) {
+    /// \brief Verifie et dechiffre un digest signe puis le compare au digest du fichier
+
+    // Recherche de la cle publique de signature
+    cles_t *cleSignature = trouverCle(listeCles, listeContacts, keyIdSignature);
+
+    // Recherche de la cle privee personnelle de chiffrement
+    cles_t *cleChiffrement = trouverCle(listeCles, NULL, keyIdChiffrement);
+
+    if (cleSignature == NULL || cleChiffrement == NULL) {
+        fprintf(stderr, "Erreur : cle de signature introuvable ou cle personnelle de chiffrement introuvable.\n");
+        return;
+    }
+
+    // Verification des types de clefs
+    if (strcmp(cleSignature->type, "sign") != 0 || strcmp(cleChiffrement->type, "crypt") != 0) {
+        fprintf(stderr, "Erreur : une cle de type 'sign' et une cle de type 'crypt' sont requises.\n");
+        return;
+    }
+
+    // Verification du digest chiffre et signe
+    int valide = verifierDigestChiffreSHA(fileIn, fichierSignatureBin, cleSignature->paireCle.pubKey, cleChiffrement->paireCle.privKey);
+
+    if (valide) {
+        fprintf(stdout, "OK : Le digest chiffre et signe correspond au fichier.\n");
+    } else {
+        fprintf(stderr, "ECHEC : Digest chiffre et signe invalide ou verification impossible.\n");
+    }
+}
 
 /// 7. Commandes sur l'annuaire des contacts
 
@@ -1630,9 +1690,21 @@ void interprete() {
         else if (taille == 4 && strcmp(tab_args[0], "signtext") == 0) {
             signtext(tab_args[1], tab_args[2], tab_args[3], listeCles);
         }
-        //  Commande verifysign <filein> <filesign> <keyid> 
+        //  Commande verifysign <filein> <filesign> <keyid|idcontact/idclef>
         else if (taille == 4 && strcmp(tab_args[0], "verifysign") == 0) {
-            verifysign(tab_args[1], tab_args[2], tab_args[3], listeCles);
+            verifysign(tab_args[1], tab_args[2], tab_args[3], listeCles, listeContacts);
+        }
+        //  Commande sha256 <filein>
+        else if (taille == 2 && strcmp(tab_args[0], "sha256") == 0) {
+            afficherSHA(tab_args[1]);
+        }
+        //  Commande signcrypt <filein> <digestBin> <signatureBin> <cleCrypt> <cleSign>
+        else if (taille == 6 && strcmp(tab_args[0], "signcrypt") == 0) {
+            signcrypt(tab_args[1], tab_args[2], tab_args[3], tab_args[4], tab_args[5], listeCles, listeContacts);
+        }
+        //  Commande verifycrypt <filein> <signatureBin> <cleSign> <cleCrypt>
+        else if (taille == 5 && strcmp(tab_args[0], "verifycrypt") == 0) {
+            verifycrypt(tab_args[1], tab_args[2], tab_args[3], tab_args[4], listeCles, listeContacts);
         }
         //  Commande certify <id> 
         else if (taille == 2 && strcmp(tab_args[0], "certify") == 0) {

@@ -167,3 +167,143 @@ int verifierSignatureSHA(const char *fileIn, const char *fichierSignatureBin, rs
 
     return valide;
 }
+
+int signerDigestChiffreSHA(const char *fileIn, const char *fichierDigestChiffre, const char *fichierSignatureBin, rsaKey_t clePubliqueChiffrement, rsaKey_t clePriveeSignature)
+{
+    if (fileIn == NULL || fichierDigestChiffre == NULL || fichierSignatureBin == NULL)
+    {
+        fprintf(stderr, "Erreur : nom de fichier invalide.\n");
+        return 0;
+    }
+
+    if (strcmp(fileIn, fichierDigestChiffre) == 0 || strcmp(fileIn, fichierSignatureBin) == 0 || strcmp(fichierDigestChiffre, fichierSignatureBin) == 0)
+    {
+        fprintf(stderr, "Erreur : les fichiers doivent etre distincts.\n");
+        return 0;
+    }
+
+    if (clePubliqueChiffrement.E == 0 || clePubliqueChiffrement.N == 0 || clePriveeSignature.E == 0 || clePriveeSignature.N <= UINT32_MAX)
+    {
+        fprintf(stderr, "Erreur : cle invalide ou module RSA insuffisant.\n");
+        return 0;
+    }
+
+    /* Calculer le digest puis le chiffrer avec la cle publique. */
+    if (!signerFichierSHA(fileIn, fichierDigestChiffre, clePubliqueChiffrement))
+    {
+        return 0;
+    }
+
+    /* Signer les octets du digest chiffre avec la cle privee. */
+    return chiffrageBlocFichier(fichierDigestChiffre, fichierSignatureBin, clePriveeSignature);
+}
+
+int verifierDigestChiffreSHA(const char *fileIn, const char *fichierSignatureBin, rsaKey_t clePubliqueSignature, rsaKey_t clePriveeChiffrement)
+{
+    if (fileIn == NULL || fichierSignatureBin == NULL || clePubliqueSignature.E == 0 || clePubliqueSignature.N == 0 || clePriveeChiffrement.E == 0 || clePriveeChiffrement.N == 0)
+    {
+        fprintf(stderr, "Erreur : fichier ou cle invalide.\n");
+        return 0;
+    }
+
+    char digestHex[SHA256_BLOCK_SIZE * 2 + 1];
+
+    if (!calculerSHA(fileIn, digestHex))
+        return 0;
+
+    uint8_t digestChiffre[sizeof(uint64_t) * (1 + SHA256_BLOCK_SIZE * 2 / BLOCK_SIZE)];
+
+    const size_t tailleDigestChiffre = sizeof(digestChiffre);
+    const size_t tailleDigest = SHA256_BLOCK_SIZE * 2;
+
+    FILE *signature = fopen(fichierSignatureBin, "rb");
+
+    if (signature == NULL)
+    {
+        perror(fichierSignatureBin);
+        return 0;
+    }
+
+    uint64_t tailleSignee;
+
+    if (fread(&tailleSignee, sizeof(tailleSignee), 1, signature) != 1 || tailleSignee != tailleDigestChiffre)
+    {
+        fclose(signature);
+        return 0;
+    }
+
+    int valide = 1;
+
+    mpz_t blocRecupere;
+    mpz_init(blocRecupere);
+
+    /* Retrouver le digest chiffre avec la cle publique de signature. */
+    for (size_t i = 0; valide && i < tailleDigestChiffre; i += BLOCK_SIZE)
+    {
+        uint64_t blocSigne;
+
+        if (fread(&blocSigne, sizeof(blocSigne), 1, signature) != 1 || blocSigne >= clePubliqueSignature.N)
+        {
+            valide = 0;
+            break;
+        }
+
+        puissance_mod_n_gmp(blocRecupere, blocSigne, clePubliqueSignature.E, clePubliqueSignature.N);
+
+        if (mpz_cmp_ui(blocRecupere, UINT32_MAX) > 0)
+        {
+            valide = 0;
+            break;
+        }
+
+        convertInt2uchar((uint32_t)mpz_get_ui(blocRecupere), &digestChiffre[i]);
+    }
+
+    if (fgetc(signature) != EOF || ferror(signature))
+        valide = 0;
+
+    if (fclose(signature) != 0)
+        valide = 0;
+
+    /* Verifier la longueur du digest retrouve. */
+    if (valide)
+    {
+        uint64_t tailleRetrouvee;
+
+        memcpy(&tailleRetrouvee, digestChiffre, sizeof(tailleRetrouvee));
+
+        if (tailleRetrouvee != tailleDigest)
+            valide = 0;
+    }
+
+    /* Dechiffrer le digest et le comparer au digest recalcule. */
+    for (size_t i = 0; valide && i < tailleDigest; i += BLOCK_SIZE)
+    {
+        size_t position = sizeof(uint64_t) * (1 + i / BLOCK_SIZE);
+
+        uint64_t blocChiffre;
+
+        memcpy(&blocChiffre, &digestChiffre[position], sizeof(blocChiffre));
+
+        if (blocChiffre >= clePriveeChiffrement.N)
+        {
+            valide = 0;
+            break;
+        }
+
+        puissance_mod_n_gmp(blocRecupere, blocChiffre, clePriveeChiffrement.E, clePriveeChiffrement.N);
+
+        uint8_t blocAttendu[BLOCK_SIZE];
+
+        memcpy(blocAttendu, &digestHex[i], BLOCK_SIZE);
+
+        uint32_t valeurAttendue = convert_4byte2int(blocAttendu);
+
+        if (mpz_cmp_ui(blocRecupere, valeurAttendue) != 0)
+            valide = 0;
+    }
+
+    mpz_clear(blocRecupere);
+
+    return valide;
+}

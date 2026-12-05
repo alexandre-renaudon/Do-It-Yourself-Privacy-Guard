@@ -711,6 +711,105 @@ static void test_fin_entree_interactive(void)
     free(sortie);
 }
 
+static void test_phase4_et_contacts(void)
+{
+    printf("\n--- Phase 4 : commandes et clefs publiques des contacts ---\n");
+
+    const char *nomAnnuaire = "fichiers/p4_contact.save";
+    const char *nomMessage = "fichiers/p4_contact.txt";
+
+    FILE *annuaire = fopen(nomAnnuaire, "w");
+    FILE *message = fopen(nomMessage, "wb");
+
+    if (annuaire == NULL || message == NULL)
+    {
+        perror("Preparation du test Phase 4");
+
+        if (annuaire != NULL)
+            fclose(annuaire);
+
+        if (message != NULL)
+            fclose(message);
+
+        verifier("Preparation du test Phase 4", 0);
+        return;
+    }
+
+    /* Clefs personnelles completes et clefs publiques du contact. */
+    int preparationOK = fputs(
+        "KEY crypt crypt 10001 e8d6ca6163 e4ef1e3081 e8d6ca6163\n"
+        "KEY sign sign 10001 e8d92cc0a3 1fa386ac99 e8d92cc0a3\n"
+        "CONTACT alice Dupont Alice test crypt crypt 10001 e8d6ca6163 0 0\n"
+        "CONTACT alice Dupont Alice test sign sign 10001 e8d92cc0a3 0 0\n",
+        annuaire) != EOF;
+
+    if (fputs("abc", message) == EOF)
+        preparationOK = 0;
+
+    if (fclose(annuaire) != 0)
+        preparationOK = 0;
+
+    if (fclose(message) != 0)
+        preparationOK = 0;
+
+    verifier("Preparation du test Phase 4", preparationOK);
+
+    if (!preparationOK)
+    {
+        remove(nomAnnuaire);
+        remove(nomMessage);
+        return;
+    }
+
+    /* Supprimer les anciens resultats eventuels de ce test. */
+    remove("fichiers/p4_d.bin");
+    remove("fichiers/p4_s.bin");
+    remove("fichiers/p4_sig.b64");
+
+    char *sortie = executer(
+        "load fichiers/p4_contact.save\n"
+        "sha256 fichiers/p4_contact.txt\n"
+
+        "signtext fichiers/p4_contact.txt sign fichiers/p4_sig.b64\n"
+        "verifysign fichiers/p4_contact.txt fichiers/p4_sig.b64 alice/sign\n"
+
+        "signcrypt fichiers/p4_contact.txt fichiers/p4_d.bin fichiers/p4_s.bin alice/crypt sign\n"
+        "verifycrypt fichiers/p4_contact.txt fichiers/p4_s.bin alice/sign crypt\n"
+
+        "verifycrypt fichiers/p4_contact.save fichiers/p4_s.bin alice/sign crypt\n"
+
+        "signcrypt fichiers/p4_contact.txt fichiers/p4_d.bin fichiers/p4_s.bin crypt alice/sign\n"
+        "verifycrypt fichiers/p4_contact.txt fichiers/p4_s.bin alice/sign alice/crypt\n"
+        "verifycrypt fichiers/p4_contact.txt fichiers/p4_s.bin crypt sign\n"
+        "quit\n");
+
+    verifier("sha256 : empreinte correcte depuis l'interprete", contient(sortie, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+
+    verifier("signcrypt : chiffrement avec la cle publique du contact", fichierNonVide("fichiers/p4_d.bin") && fichierNonVide("fichiers/p4_s.bin"));
+
+    verifier("verifycrypt : cle publique de signature du contact acceptee", compterOccurrences(sortie, "OK : Le digest chiffre et signe correspond au fichier.") == 1);
+
+    verifier("verifysign : cle publique de signature du contact acceptee", fichierNonVide("fichiers/p4_sig.b64") && contient(sortie, "signature est VALIDE"));
+
+    verifier("verifycrypt : signature d'un autre fichier refusee", contient(sortie, "ECHEC : Digest chiffre et signe invalide ou verification impossible."));
+
+    verifier("signcrypt : signature avec une cle de contact refusee", contient(sortie, "cle personnelle de signature introuvable"));
+
+    verifier("verifycrypt : dechiffrement avec une cle de contact refuse", contient(sortie, "cle personnelle de chiffrement introuvable"));
+
+    verifier("verifycrypt : mauvais types de clefs refuses", contient(sortie, "une cle de type 'sign' et une cle de type 'crypt'"));
+
+    verifier("Phase 4 : l'interprete continue apres les erreurs", termineNormalement(sortie));
+
+    free(sortie);
+
+    remove(nomAnnuaire);
+    remove(nomMessage);
+    remove("fichiers/p4_d.bin");
+    remove("fichiers/p4_s.bin");
+    remove("fichiers/p4_sig.b64");
+}
+
 int main(void)
 {
     printf("** TESTS PHASE 3 (interpreteur) **\n");
@@ -723,10 +822,12 @@ int main(void)
     test_save_load();
     test_cles_contact_sans_cle_globale();
     test_signature_invalide();
+    test_phase4_et_contacts();
     test_load_ignore_doublons();
     test_load_malforme_et_erreurs_fichier();
     test_commandes_invalides();
     test_fin_entree_interactive();
+
 
     remove(SCRIPT);
     remove(SORTIE);
