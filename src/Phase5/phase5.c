@@ -1328,3 +1328,83 @@ int verifierIntegriteBlockchain(const Blockchain *blockchain)
 
     return 1;
 }
+
+/*
+ * TODO Phase 5 — fonctionnalités supplémentaires du sujet
+ *
+ * Les sept fonctionnalités supplémentaires sont les suivantes. Les
+ * événements NCK, RCK, NSK et RSK sont déjà acceptés et enregistrés dans les
+ * transactions; leur validation par rapport à l'état antérieur d'une clé
+ * reste à préciser et à implémenter si l'on souhaite compléter cette partie.
+ *
+ * Prototypes proposés (à ajouter à phase5.h lors de leur implémentation) :
+ *
+ * int afficherBlockchain(const Blockchain *blockchain, FILE *sortie);
+ * int afficherBloc(const Blockchain *blockchain, int numero, FILE *sortie);
+ * int rechercherProprietaireCle(const Blockchain *blockchain, const char *cle,
+ *                                const char *typeCreation,
+ *                                char proprietaire[HASHLENGTH]);
+ * int afficherClesUtilisateur(const Blockchain *blockchain, const char *utilisateur,
+ *                             FILE *sortie);
+ * int cleEstRevoquee(const Blockchain *blockchain, const char *cle,
+ *                    const char *typeCreation, int *revoquee);
+ * int obtenirDateCreationCle(const Blockchain *blockchain, const char *cle,
+ *                            const char *typeCreation, time_t *dateCreation);
+ * int validerEvenementCle(const Blockchain *blockchain,
+ *                         const Transaction *transaction);
+ * int definirIdentiteEmetteur(Transaction *transaction, const char *courriel,
+ *                             const char *clesPubliques);
+ * int afficherIdentiteEmetteur(const Transaction *transaction, FILE *sortie);
+ *
+ * 1. Afficher la blockchain ou un bloc d'un numéro donné :
+ *    parcourir blocklist dans l'ordre et afficher pour chaque bloc son index,
+ *    son hash, le hash précédent, sa racine de Merkle, son horodatage, son
+ *    mineur et le nombre de transactions. Pour un bloc isolé, rechercher par
+ *    Block.index (genesis = 0). En affichage détaillé, lister aussi les
+ *    transactions et leurs champs principaux. Retourner 1 si l'affichage
+ *    réussit, 0 si les arguments ou le bloc demandé sont invalides.
+ *
+ * 2. Rechercher une clé et trouver son propriétaire :
+ *    parcourir les transactions minées dans l'ordre chronologique, sélectionner
+ *    les déclarations NCK ou NSK correspondant à la clé et au type demandé, et
+ *    retourner le propriétaire associé à la déclaration la plus récente qui
+ *    n'a pas été remplacée par une révocation ou une nouvelle déclaration.
+ *    Retourner 1 si une déclaration correspondante est trouvée, 0 sinon.
+ *
+ * 3. Rechercher toutes les clés d'un utilisateur :
+ *    rejouer ses événements minés dans l'ordre, retenir les clés déclarées
+ *    (NCK/NSK) et leur état final après révocations (RCK/RSK), puis afficher
+ *    les clés et leur état. Retourner 1 si la recherche/l'affichage réussit.
+ *
+ * 4. Savoir si une clé est révoquée :
+ *    rejouer les événements minés concernant la clé et son type, puis exposer
+ *    l'état du dernier événement valide via *revoquee. Retourner 1 si la clé
+ *    existe dans le registre, 0 si elle est inconnue ou si les arguments sont
+ *    invalides.
+ *
+ * 5. Connaître la date de création :
+ *    Transaction possède déjà un champ time_t timestamp, renseigné avec
+ *    time(NULL) lors de la soumission d'une demande. Les blocs et le genesis
+ *    ont eux aussi un horodatage. Il n'est donc pas nécessaire d'ajouter un
+ *    champ de date. Parcourir les transactions minées, retrouver la déclaration
+ *    NCK ou NSK correspondant à la clé et copier son timestamp dans
+ *    *dateCreation; éventuellement fournir aussi un affichage formaté avec
+ *    localtime/strftime. La recherche doit ignorer les demandes encore en file,
+ *    car elles ne sont pas encore inscrites dans la blockchain. Retourner 1 si
+ *    une déclaration est trouvée, 0 sinon.
+ *
+ * 6. Gérer les événements de clés :
+ *    les codes NCK/RCK/NSK/RSK et leur enregistrement sont déjà pris en charge.
+ *    Compléter validerEvenementCle pour vérifier le type, la clé et la cohérence
+ *    de l'événement avec l'historique miné (par exemple, ne pas révoquer une
+ *    clé inconnue ou déjà révoquée). L'appeler lors de la validation des
+ *    transactions avant leur mise en file et avant le minage.
+ *
+ * 7. Enregistrer et afficher l'identité de l'émetteur (courriel et clés
+ *    publiques) :
+ *    ajouter ces champs à Transaction, puis adapter la copie et la libération
+ *    des transactions ainsi que leur sérialisation/hash. definirIdentiteEmetteur
+ *    valide et copie les champs; afficherIdentiteEmetteur les présente. Retourner
+ *    1 en cas de succès, 0 si les données sont invalides ou si une allocation
+ *    échoue.
+ */

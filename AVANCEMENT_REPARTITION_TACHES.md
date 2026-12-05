@@ -72,18 +72,18 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
     - [x] Créer les structures de données et initialiser la blockchain <mark>| **Pierre - Terminé** | </mark>
     - [x] Créer le bloc Genesis <mark>| **Pierre - Terminé** | </mark>
     - [x] Gérer la file de transactions <mark>| **Pierre - Terminé** | </mark>
-    - [ ] Calculer les hash SHA-256 et l'arbre de Merkle <mark>|abnatta | </mark>
-    - [ ] Générer et miner les blocs <mark>|abnatta | </mark>
-    - [ ] Vérifier l'intégrité de la blockchain <mark>|abnatta | </mark>
-    - [ ] Gérer les comptes utilisateurs et les tokens <mark>| **Pierre** | </mark>
-    - [ ] Faire le programme principal <mark>| **Pierre** | </mark>
+    - [x] Calculer les hash SHA-256 et l'arbre de Merkle <mark>| **abnatta - Terminé** | </mark>
+    - [x] Générer et miner les blocs <mark>| **abnatta - Terminé** | </mark>
+    - [x] Vérifier l'intégrité de la blockchain <mark>| **abnatta - Terminé** | </mark>
+    - [x] Gérer les comptes utilisateurs et les tokens <mark>| **Pierre - Terminé** | </mark>
+    - [x] Faire le programme principal <mark>| **Pierre - Terminé** | </mark>
     - [ ] Tests de la Phase 5 <mark>| **Pierre - En cours** | </mark>
 
 - [ ] Fonctionnalités supplémentaires
-    - [ ] Affichage de la blockchain et des blocs <mark>|abnatta | </mark>
-    - [ ] Recherche des clefs et de leurs propriétaires <mark>|abnatta | </mark>
-    - [ ] Vérification de la révocation d'une clef <mark>|abnatta | </mark>
-    - [ ] Gestion des événements de clefs <mark>|abnatta | </mark>
+    - [ ] Affichage de la blockchain et des blocs <mark>| **abnatta** | </mark>
+    - [ ] Recherche des clefs et de leurs propriétaires <mark>| **abnatta** | </mark>
+    - [ ] Vérification de la révocation d'une clef <mark>| **abnatta** | </mark>
+    - [ ] Gestion des événements de clefs <mark>| **abnatta** | </mark>
   
 ## Github
 

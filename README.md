@@ -49,7 +49,7 @@ Pour compiler et lancer la suite de tests de la phase 5 :
 make phase5-test
 ```
 
-Cette boucle et ses données sont en mémoire : les comptes et la blockchain sont réinitialisés à chaque nouvelle entrée dans le registre.
+**Persistance :** le choix du projet est de ne pas persister les données du registre. Les comptes et la blockchain ne sont pas sauvegardés sur disque. Ils sont réinitialisés au lancement du programme et à chaque fois que l'utilisateur choisit de nouveau le module Phase 5 depuis le menu principal après l'avoir quitté.
 
 ### Options et nettoyage
 
