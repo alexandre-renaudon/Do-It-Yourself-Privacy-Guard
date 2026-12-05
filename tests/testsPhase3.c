@@ -71,6 +71,7 @@ static char *executer(const char *commandes)
        exit(1);
     }
 
+    fputs("1\n", f);
     fputs(commandes, f);
     fclose(f);
     dernierStatut = system("./bin/main < " SCRIPT " > " SORTIE " 2>&1");
