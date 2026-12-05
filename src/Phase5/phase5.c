@@ -539,17 +539,129 @@ void detruireFileTransactions(TransactionQueue *file)
     initialiserFileTransactions(file);
 }
 
-/*
- * TODO PHASE 5 — Question 5 : compléter la boucle de certification
- *
- * Le minage et l'ajout d'un bloc sont implémentés ci-dessous. Il reste à
- * gérer le choix aléatoire du mineur parmi les utilisateurs, la vérification
- * des transactions et les soldes : débiter le coût N au demandeur, vérifier
- * qu'il peut le payer, puis créditer au mineur une récompense n strictement
- * inférieure à N. Le sujet principal ne demande pas de signature des
- * transactions; les fonctions de signature de Phase 4 ne sont donc pas
- * nécessaires ici.
- */
+static int transactionUtilisateurValide(AccountRegistry *registry,
+                                        const Transaction *transaction)
+{
+    static const char *evenementsAcceptes[] = {"NCK", "RCK", "NSK", "RSK"};
+
+    if (registry == NULL || transaction == NULL ||
+        memchr(transaction->adSender, '\0', sizeof(transaction->adSender)) == NULL ||
+        memchr(transaction->adReceiver, '\0', sizeof(transaction->adReceiver)) == NULL ||
+        transaction->typeTx == NULL || transaction->Key == NULL ||
+        transaction->Key[0] == '\0' ||
+        strcmp((const char *)transaction->adReceiver, PHASE5_INSTITUTION_ACCOUNT) != 0 ||
+        transaction->txAmount != PHASE5_TRANSACTION_COST)
+        return 0;
+
+    Account *demandeur = trouverCompte(registry, (const char *)transaction->adSender);
+    if (demandeur == NULL ||
+        strcmp(demandeur->user, PHASE5_INSTITUTION_ACCOUNT) == 0)
+        return 0;
+
+    for (size_t i = 0; i < sizeof(evenementsAcceptes) / sizeof(evenementsAcceptes[0]); i++)
+    {
+        if (strcmp(transaction->typeTx, evenementsAcceptes[i]) == 0)
+            return 1;
+    }
+
+    return 0;
+}
+
+int soumettreTransaction(AccountRegistry *registry, TransactionQueue *file,
+                         const Transaction *transaction)
+{
+    if (file == NULL || !transactionUtilisateurValide(registry, transaction))
+        return 0;
+
+    Account *demandeur = trouverCompte(registry, (const char *)transaction->adSender);
+    Account *institution = trouverCompte(registry, PHASE5_INSTITUTION_ACCOUNT);
+    if (demandeur == NULL || institution == NULL || PHASE5_TRANSACTION_COST == 0 ||
+        demandeur->solde < PHASE5_TRANSACTION_COST ||
+        UINT32_MAX - institution->solde < PHASE5_TRANSACTION_COST)
+        return 0;
+
+    if (!transfererTokens(registry, demandeur->user, PHASE5_INSTITUTION_ACCOUNT,
+                          PHASE5_TRANSACTION_COST))
+        return 0;
+
+    if (!ajouterTransactionFile(file, transaction))
+    {
+        if (!transfererTokens(registry, PHASE5_INSTITUTION_ACCOUNT,
+                              demandeur->user, PHASE5_TRANSACTION_COST))
+            fprintf(stderr, "Erreur: impossible d'annuler le debit apres echec de mise en file.\n");
+        return 0;
+    }
+
+    return 1;
+}
+
+int traiterTransactionsEnAttente(Blockchain *blockchain, TransactionQueue *file,
+                                 AccountRegistry *registry)
+{
+    if (blockchain == NULL || file == NULL || registry == NULL ||
+        file->front == NULL || file->size == 0 ||
+        registry->count != MAX_USERS + 1)
+        return 0;
+
+    size_t nombre = file->size < (size_t)MAXTX ? file->size : (size_t)MAXTX;
+    Slist *noeud = file->front;
+    for (size_t i = 0; i < nombre; i++)
+    {
+        if (noeud == NULL ||
+            !transactionUtilisateurValide(registry, noeud->info))
+            return 0;
+        noeud = noeud->next;
+    }
+
+    Account *institution = trouverCompte(registry, PHASE5_INSTITUTION_ACCOUNT);
+    if (institution == NULL || PHASE5_MINER_REWARD == 0 ||
+        PHASE5_MINER_REWARD >= PHASE5_TRANSACTION_COST ||
+        institution->solde < PHASE5_MINER_REWARD)
+        return 0;
+
+    char mineursEligibles[MAX_USERS][MAX_STRING];
+    size_t nombreMineursEligibles = 0;
+    for (size_t i = 0; i < MAX_USERS; i++)
+    {
+        char nom[MAX_STRING];
+        int longueur = snprintf(nom, sizeof(nom), "user%zu", i + 1);
+        if (longueur < 0 || (size_t)longueur >= sizeof(nom))
+            return 0;
+
+        Account *compte = trouverCompte(registry, nom);
+        if (compte != NULL &&
+            UINT32_MAX - compte->solde >= PHASE5_MINER_REWARD)
+            snprintf(mineursEligibles[nombreMineursEligibles++],
+                     sizeof(mineursEligibles[0]), "%s", nom);
+    }
+
+    if (nombreMineursEligibles == 0)
+        return 0;
+
+    static int aleatoireInitialise = 0;
+    if (!aleatoireInitialise)
+    {
+        time_t maintenant = time(NULL);
+        if (maintenant != (time_t)-1)
+            srand((unsigned int)maintenant);
+        aleatoireInitialise = 1;
+    }
+
+    const char *mineur = mineursEligibles[(size_t)rand() % nombreMineursEligibles];
+    if (!transfererTokens(registry, PHASE5_INSTITUTION_ACCOUNT, mineur,
+                          PHASE5_MINER_REWARD))
+        return 0;
+
+    if (!creerEtAjouterBloc(blockchain, file, mineur))
+    {
+        if (!transfererTokens(registry, mineur, PHASE5_INSTITUTION_ACCOUNT,
+                              PHASE5_MINER_REWARD))
+            fprintf(stderr, "Erreur: impossible d'annuler la recompense apres echec du minage.\n");
+        return 0;
+    }
+
+    return 1;
+}
 
 static int calculerTxid(const Transaction *transaction, BYTE txid[HASHLENGTH])
 {

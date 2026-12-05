@@ -507,6 +507,162 @@ static int testerComptesEtTokens(void)
 }
 
 /**
+ * @brief Vérifie la validation payante, le minage aléatoire et le règlement.
+ * @return Nombre de tests réussis dans ce groupe.
+ */
+static int testerTraitementEconomique(void)
+{
+    int okAvant = nbOK;
+    AccountRegistry registry = {0};
+    TransactionQueue file = {0};
+    Blockchain blockchain = {0};
+    initialiserFileTransactions(&file);
+
+    int initialisationOK = initialiserComptes(&registry) &&
+                           initialiserBlockchain(&blockchain, 0);
+    verifier("Initialisation du traitement economique", initialisationOK);
+    if (!initialisationOK)
+    {
+        detruireFileTransactions(&file);
+        detruireBlockchain(&blockchain);
+        return nbOK - okAvant;
+    }
+
+    Transaction transaction;
+    preparerTransaction(&transaction, 1000, "user1", "NCK", "cle-valide", 10);
+    verifier("Soumission valide debite le cout fixe",
+             soumettreTransaction(&registry, &file, &transaction) &&
+             trouverCompte(&registry, "user1")->solde ==
+                 PHASE5_INITIAL_USER_TOKENS - PHASE5_TRANSACTION_COST &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde ==
+                 PHASE5_INITIAL_INSTITUTION_TOKENS + PHASE5_TRANSACTION_COST &&
+             file.size == 1);
+
+    static const char *autresEvenements[] = {"RCK", "NSK", "RSK"};
+    int evenementsAcceptes = 1;
+    for (size_t i = 0; i < sizeof(autresEvenements) / sizeof(autresEvenements[0]); i++)
+    {
+        preparerTransaction(&transaction, (time_t)(1001 + i), "user2",
+                            autresEvenements[i], "cle-valide", PHASE5_TRANSACTION_COST);
+        if (!soumettreTransaction(&registry, &file, &transaction))
+            evenementsAcceptes = 0;
+    }
+    verifier("Les quatre evenements autorises sont acceptes",
+             evenementsAcceptes && file.size == 4);
+
+    uint32_t soldeUser2 = trouverCompte(&registry, "user2")->solde;
+    uint32_t soldeInstitution = trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde;
+    Transaction invalide;
+    preparerTransaction(&invalide, 1001, "user2", "AUTRE", "cle", 10);
+    verifier("Evenement non autorise refuse sans debit",
+             !soumettreTransaction(&registry, &file, &invalide) &&
+             trouverCompte(&registry, "user2")->solde == soldeUser2 &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde == soldeInstitution &&
+             file.size == 4);
+
+    preparerTransaction(&invalide, 1002, "user-inconnu", "RCK", "cle", 10);
+    verifier("Demandeur inconnu refuse", !soumettreTransaction(&registry, &file, &invalide));
+    preparerTransaction(&invalide, 1003, "user2", "NSK", "cle", 9);
+    verifier("Montant different du cout refuse", !soumettreTransaction(&registry, &file, &invalide));
+    preparerTransaction(&invalide, 1004, "user2", "RSK", "", 10);
+    verifier("Cle publique vide refuse", !soumettreTransaction(&registry, &file, &invalide));
+    preparerTransaction(&invalide, 1005, "user2", "RCK", "cle", 10);
+    snprintf((char *)invalide.adReceiver, sizeof(invalide.adReceiver), "%s", "user3");
+    verifier("Destinataire autre que l'institution refuse",
+             !soumettreTransaction(&registry, &file, &invalide));
+
+    trouverCompte(&registry, "user2")->solde = PHASE5_TRANSACTION_COST - 1;
+    preparerTransaction(&invalide, 1006, "user2", "RCK", "cle", 10);
+    verifier("Solde insuffisant refuse sans debit",
+             !soumettreTransaction(&registry, &file, &invalide) &&
+             trouverCompte(&registry, "user2")->solde == PHASE5_TRANSACTION_COST - 1 &&
+             file.size == 4);
+    trouverCompte(&registry, "user2")->solde = PHASE5_INITIAL_USER_TOKENS;
+
+    uint32_t soldesAvantTraitement[MAX_USERS];
+    for (size_t i = 0; i < MAX_USERS; i++)
+    {
+        char nom[MAX_STRING];
+        snprintf(nom, sizeof(nom), "user%zu", i + 1);
+        soldesAvantTraitement[i] = trouverCompte(&registry, nom)->solde;
+    }
+    soldeInstitution = trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde;
+    int blocsAvantTraitement = blockchain.nbBlocks;
+
+    verifier("Traitement ajoute un bloc et vide le lot",
+             traiterTransactionsEnAttente(&blockchain, &file, &registry) &&
+             file.size == 0 && blockchain.nbBlocks == blocsAvantTraitement + 1);
+
+    Block *bloc = blockchain.blocklist->next->info;
+    int mineurValide = 0;
+    size_t indexMineur = 0;
+    for (size_t i = 0; i < MAX_USERS; i++)
+    {
+        char nom[MAX_STRING];
+        snprintf(nom, sizeof(nom), "user%zu", i + 1);
+        if (strcmp(bloc->minerName, nom) == 0)
+        {
+            mineurValide = 1;
+            indexMineur = i;
+            verifier("Un utilisateur a ete choisi comme mineur aleatoire",
+                     strcmp(bloc->minerName, nom) == 0);
+            break;
+        }
+    }
+    verifier("Le bloc contient les transactions valides", bloc->nbTx == 4);
+    verifier("La recompense est creditee et le cout reste a l'institution",
+             mineurValide &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde ==
+                 soldeInstitution - PHASE5_MINER_REWARD &&
+             trouverCompte(&registry, bloc->minerName)->solde ==
+                 soldesAvantTraitement[indexMineur] +
+                 PHASE5_MINER_REWARD);
+    verifier("Blockchain economique valide", verifierIntegriteBlockchain(&blockchain));
+
+    Transaction echecMinage;
+    preparerTransaction(&echecMinage, 1007, "user3", "NCK", "cle-echec", 10);
+    int ajoutEchecOK = soumettreTransaction(&registry, &file, &echecMinage);
+    uint32_t institutionApresDebit = trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde;
+    uint32_t soldesAvantEchec[MAX_USERS];
+    for (size_t i = 0; i < MAX_USERS; i++)
+    {
+        char nom[MAX_STRING];
+        snprintf(nom, sizeof(nom), "user%zu", i + 1);
+        soldesAvantEchec[i] = trouverCompte(&registry, nom)->solde;
+    }
+    blocsAvantTraitement = blockchain.nbBlocks;
+    Transaction *transactionEnFile = file.front->info;
+    strcpy(transactionEnFile->typeTx, "BAD");
+    verifier("Transaction devenue invalide refusee avant le minage",
+             !traiterTransactionsEnAttente(&blockchain, &file, &registry) &&
+             file.size == 1 && blockchain.nbBlocks == blocsAvantTraitement &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde ==
+                 institutionApresDebit);
+    strcpy(transactionEnFile->typeTx, "NCK");
+
+    blockchain.difficulty = -1;
+    verifier("Echec de minage conserve file et annule recompense",
+             ajoutEchecOK &&
+             !traiterTransactionsEnAttente(&blockchain, &file, &registry) &&
+             file.size == 1 && blockchain.nbBlocks == blocsAvantTraitement &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde ==
+                 institutionApresDebit);
+    int soldesRestaures = 1;
+    for (size_t i = 0; i < MAX_USERS; i++)
+    {
+        char nom[MAX_STRING];
+        snprintf(nom, sizeof(nom), "user%zu", i + 1);
+        if (trouverCompte(&registry, nom)->solde != soldesAvantEchec[i])
+            soldesRestaures = 0;
+    }
+    verifier("Tous les soldes sont restaures apres l'echec", soldesRestaures);
+
+    detruireFileTransactions(&file);
+    detruireBlockchain(&blockchain);
+    return nbOK - okAvant;
+}
+
+/**
  * @brief Exécute les tests d'initialisation et de gestion de la file Phase 5.
  * @return 0 si tous les tests réussissent, 1 sinon.
  */
@@ -520,6 +676,7 @@ int main(void)
     int nbMerkle = testerArbresMerkle();
     int nbBlocs = testerCreationEtIntegriteBlocs();
     int nbComptes = testerComptesEtTokens();
+    int nbEconomique = testerTraitementEconomique();
 
     printf("\nBILAN PHASE 5 : %d/%d tests reussis\n", nbOK, nbTests);
     printf("  Blockchain : %d tests reussis\n", nbBlockchain);
@@ -528,5 +685,6 @@ int main(void)
     printf("  Arbres Merkle : %d tests reussis\n", nbMerkle);
     printf("  Minage et blocs : %d tests reussis\n", nbBlocs);
     printf("  Comptes et tokens : %d tests reussis\n", nbComptes);
+    printf("  Traitement economique : %d tests reussis\n", nbEconomique);
     return nbOK == nbTests ? 0 : 1;
 }

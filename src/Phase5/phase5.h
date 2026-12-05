@@ -19,6 +19,8 @@ typedef struct transaction_queue {
 #define PHASE5_INSTITUTION_ACCOUNT "institution"
 #define PHASE5_INITIAL_USER_TOKENS 100U
 #define PHASE5_INITIAL_INSTITUTION_TOKENS 1000U
+#define PHASE5_TRANSACTION_COST 10U
+#define PHASE5_MINER_REWARD 2U
 
 /**
  * @brief Registre fixe des comptes utilisateurs et du compte de l'institution.
@@ -134,6 +136,38 @@ void initialiserFileTransactions(TransactionQueue *file);
  *         allocation échoue.
  */
 int ajouterTransactionFile(TransactionQueue *file, const Transaction *transaction);
+
+/**
+ * @brief Valide et met en file une demande en débitant son coût à l'utilisateur.
+ *
+ * Seuls les événements NCK, RCK, NSK et RSK sont acceptés. Le demandeur doit
+ * être un utilisateur du registre, le destinataire l'institution, la clé
+ * publique non vide et le montant égal à PHASE5_TRANSACTION_COST. Le débit
+ * est transféré à l'institution et annulé si l'ajout à la file échoue.
+ *
+ * @param registry Registre des comptes.
+ * @param file File des transactions en attente.
+ * @param transaction Demande à valider, copier et mettre en file.
+ * @return 1 si la demande est acceptée et débitée, 0 sinon.
+ */
+int soumettreTransaction(AccountRegistry *registry, TransactionQueue *file,
+                         const Transaction *transaction);
+
+/**
+ * @brief Mine les transactions en attente et verse la récompense du mineur.
+ *
+ * Le lot contient au plus MAXTX transactions. Le mineur est choisi au hasard
+ * parmi les utilisateurs pouvant recevoir la récompense. Les transactions
+ * sont revalidées avant le minage; en cas d'échec, le lot reste en file et la
+ * récompense n'est pas conservée.
+ *
+ * @param blockchain Blockchain à compléter.
+ * @param file File de transactions en attente.
+ * @param registry Registre des comptes.
+ * @return 1 si un bloc a été ajouté et son mineur récompensé, 0 sinon.
+ */
+int traiterTransactionsEnAttente(Blockchain *blockchain, TransactionQueue *file,
+                                 AccountRegistry *registry);
 
 /**
  * @brief Retire la transaction en tête de file.
