@@ -37,6 +37,7 @@ OBJ_PHASE2 = $(OBJDIR)/testsPhase2.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(
 
 OBJ_PHASE3 =  $(OBJDIR)/main.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o $(OBJDIR)/other_base64.o $(OBJDIR)/utils.o $(OBJDIR)/int2char.o $(OBJDIR)/phase2.o $(OBJDIR)/phase3.o $(OBJDIR)/phase4.o $(OBJDIR)/sha256.o
 OBJ_TEST_PHASE3 = $(OBJDIR)/testsPhase3.o $(filter-out $(OBJDIR)/main.o,$(OBJ_PHASE3))
+OBJ_APP = $(OBJ_PHASE3) $(OBJDIR)/phase5.o
 
 #Source for phase 4
 
@@ -50,8 +51,8 @@ OBJ_PHASE5 = $(OBJDIR)/testsPhase5.o $(OBJDIR)/phase5.o $(OBJDIR)/sha256.o
 
 all : $(BINDIR)/main $(FILEDIR) $(LOGDIR)
 
-$(BINDIR)/main : $(OBJ_PHASE3) | $(BINDIR)
-	$(CC) -o $@ $(OBJ_PHASE3) -lgmp
+$(BINDIR)/main : $(OBJ_APP) | $(BINDIR)
+	$(CC) -o $@ $(OBJ_APP) -lgmp
 
 phase1 : $(OBJ_PHASE1) $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $(BINDIR)/phase1 $(OBJ_PHASE1)
