@@ -351,12 +351,57 @@ static int testerCreationEtIntegriteBlocs(void)
              premierAjout && blockchain.nbBlocks == 2 &&
              ((Block *)blockchain.blocklist->next->info)->nbTx == MAXTX &&
              file.size == 2);
+    int premierLotDansOrdre = premierAjout;
+    Block *premierBloc = premierAjout ? blockchain.blocklist->next->info : NULL;
+    Slist *transactionNoeud = premierBloc != NULL ? premierBloc->transactions : NULL;
+    for (int i = 0; i < MAXTX && premierLotDansOrdre; i++)
+    {
+        char cleAttendue[32];
+        snprintf(cleAttendue, sizeof(cleAttendue), "cle-%d", i);
+        Transaction *transaction = transactionNoeud != NULL ? transactionNoeud->info : NULL;
+        if (transaction == NULL || strcmp(transaction->Key, cleAttendue) != 0)
+            premierLotDansOrdre = 0;
+        if (transactionNoeud != NULL)
+            transactionNoeud = transactionNoeud->next;
+    }
+    verifier("Premier bloc contient exactement le premier lot FIFO",
+             premierLotDansOrdre && transactionNoeud == NULL);
+    int resteDansOrdre = file.size == 2;
+    transactionNoeud = file.front;
+    for (int i = MAXTX; i < MAXTX + 2 && resteDansOrdre; i++)
+    {
+        char cleAttendue[32];
+        snprintf(cleAttendue, sizeof(cleAttendue), "cle-%d", i);
+        Transaction *transaction = transactionNoeud != NULL ? transactionNoeud->info : NULL;
+        if (transaction == NULL || strcmp(transaction->Key, cleAttendue) != 0)
+            resteDansOrdre = 0;
+        if (transactionNoeud != NULL)
+            transactionNoeud = transactionNoeud->next;
+    }
+    verifier("Les transactions au-dela de MAXTX restent en file dans l'ordre",
+             resteDansOrdre && transactionNoeud == NULL && file.rear != NULL &&
+             file.rear->next == NULL);
 
     int secondAjout = creerEtAjouterBloc(&blockchain, &file, "mineur-B");
     verifier("Second bloc traite les transactions restantes", secondAjout);
     verifier("File vide et deux blocs de donnees ajoutes",
              secondAjout && file.size == 0 && blockchain.nbBlocks == 3 &&
              ((Block *)blockchain.blocklist->next->next->info)->nbTx == 2);
+    int secondLotDansOrdre = secondAjout;
+    Block *secondBloc = secondAjout ? blockchain.blocklist->next->next->info : NULL;
+    transactionNoeud = secondBloc != NULL ? secondBloc->transactions : NULL;
+    for (int i = MAXTX; i < MAXTX + 2 && secondLotDansOrdre; i++)
+    {
+        char cleAttendue[32];
+        snprintf(cleAttendue, sizeof(cleAttendue), "cle-%d", i);
+        Transaction *transaction = transactionNoeud != NULL ? transactionNoeud->info : NULL;
+        if (transaction == NULL || strcmp(transaction->Key, cleAttendue) != 0)
+            secondLotDansOrdre = 0;
+        if (transactionNoeud != NULL)
+            transactionNoeud = transactionNoeud->next;
+    }
+    verifier("Second bloc traite exactement les transactions restantes",
+             secondLotDansOrdre && transactionNoeud == NULL);
     verifier("Hashes minés respectent la difficulté",
              secondAjout &&
              strspn((const char *)((Block *)blockchain.blocklist->next->info)->blockHash, "0") >= 1 &&
@@ -391,13 +436,73 @@ static int testerCreationEtIntegriteBlocs(void)
     verifier("Restauration rend la chaîne valide", verifierIntegriteBlockchain(&blockchain));
 
     int nbBlocsAvantEchec = blockchain.nbBlocks;
-    Transaction invalide;
-    preparerTransaction(&invalide, 999, "demandeur", "NCK", "cle-invalide", 10);
-    int ajoutFileOK = ajouterTransactionFile(&file, &invalide);
+    Slist *noeudsAvantEchec[MAXTX + 2];
+    Transaction *transactionsAvantEchec[MAXTX + 2];
+    int ajoutFileOK = 1;
+    for (int i = 0; i < MAXTX + 2; i++)
+    {
+        char cle[32];
+        snprintf(cle, sizeof(cle), "echec-%d", i);
+        Transaction transaction;
+        preparerTransaction(&transaction, (time_t)(999 + i), "demandeur",
+                            "NCK", cle, 10);
+        if (!ajouterTransactionFile(&file, &transaction))
+        {
+            ajoutFileOK = 0;
+            break;
+        }
+        noeudsAvantEchec[i] = file.rear;
+        transactionsAvantEchec[i] = file.rear->info;
+    }
+    Slist *premierNoeudAvantEchec = file.front;
+    Slist *dernierNoeudAvantEchec = file.rear;
+
+    int echecCreationSansMutation = 0;
+    if (ajoutFileOK)
+    {
+        file.front->info = NULL;
+        echecCreationSansMutation =
+                 !creerEtAjouterBloc(&blockchain, &file, "mineur-C") &&
+                 file.size == (size_t)MAXTX + 2 &&
+                 file.front == premierNoeudAvantEchec &&
+                 file.rear == dernierNoeudAvantEchec &&
+                 blockchain.nbBlocks == nbBlocsAvantEchec;
+    }
+    transactionNoeud = file.front;
+    for (int i = 0; i < MAXTX + 2 && echecCreationSansMutation; i++)
+    {
+        if (transactionNoeud != noeudsAvantEchec[i])
+            echecCreationSansMutation = 0;
+        if (transactionNoeud != NULL)
+            transactionNoeud = transactionNoeud->next;
+    }
+    if (ajoutFileOK)
+        file.front->info = transactionsAvantEchec[0];
+    verifier("Echec de creation restitue les transactions selectionnees",
+             echecCreationSansMutation && transactionNoeud == NULL);
+
     blockchain.difficulty = -1;
-    verifier("Echec de minage conserve la transaction en file",
-             ajoutFileOK && !creerEtAjouterBloc(&blockchain, &file, "mineur-C") &&
-             file.size == 1 && blockchain.nbBlocks == nbBlocsAvantEchec);
+    int echecSansMutation = ajoutFileOK &&
+             !creerEtAjouterBloc(&blockchain, &file, "mineur-C") &&
+             file.size == (size_t)MAXTX + 2 &&
+             file.front == premierNoeudAvantEchec &&
+             file.rear == dernierNoeudAvantEchec &&
+             blockchain.nbBlocks == nbBlocsAvantEchec;
+    transactionNoeud = file.front;
+    for (int i = 0; i < MAXTX + 2 && echecSansMutation; i++)
+    {
+        char cleAttendue[32];
+        snprintf(cleAttendue, sizeof(cleAttendue), "echec-%d", i);
+        Transaction *transaction = transactionNoeud != NULL ? transactionNoeud->info : NULL;
+        if (transactionNoeud != noeudsAvantEchec[i] ||
+            transaction != transactionsAvantEchec[i] ||
+            transaction == NULL || strcmp(transaction->Key, cleAttendue) != 0)
+            echecSansMutation = 0;
+        if (transactionNoeud != NULL)
+            transactionNoeud = transactionNoeud->next;
+    }
+    verifier("Echec de minage restaure le lot selectionne avant le reliquat",
+             echecSansMutation && transactionNoeud == NULL);
     blockchain.difficulty = 1;
     detruireFileTransactions(&file);
     detruireBlockchain(&blockchain);
