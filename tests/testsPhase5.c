@@ -253,6 +253,158 @@ static int testerHashesEtIntegrite(void)
 }
 
 /**
+ * @brief Construit une transaction de fixture avec champs texte empruntés.
+ * @param transaction Stockage de la transaction à initialiser.
+ * @param timestamp Horodatage déterministe.
+ * @param expediteur Identité du demandeur.
+ * @param evenement Code d'événement.
+ * @param cle Clé publique de fixture.
+ * @param montant Coût associé à la transaction.
+ */
+static void preparerTransaction(Transaction *transaction, time_t timestamp,
+                                const char *expediteur, const char *evenement,
+                                const char *cle, long montant)
+{
+    memset(transaction, 0, sizeof(*transaction));
+    transaction->timestamp = timestamp;
+    transaction->txAmount = montant;
+    transaction->typeTx = (char *)evenement;
+    transaction->Key = (char *)cle;
+    snprintf((char *)transaction->adSender, sizeof(transaction->adSender), "%s", expediteur);
+    snprintf((char *)transaction->adReceiver, sizeof(transaction->adReceiver), "%s", "institution");
+}
+
+/**
+ * @brief Vérifie les racines Merkle de deux transactions et d'un lot impair.
+ * @return Nombre de tests réussis dans ce groupe.
+ */
+static int testerArbresMerkle(void)
+{
+    int okAvant = nbOK;
+    Transaction tx1, tx2, tx3;
+    preparerTransaction(&tx1, 11, "a", "NCK", "pub-A", 3);
+    preparerTransaction(&tx2, 12, "b", "RCK", "pub-B", 4);
+    preparerTransaction(&tx3, 13, "c", "NSK", "pub-C", 5);
+
+    Slist noeud3 = { .info = &tx3, .next = NULL };
+    Slist noeud2 = { .info = &tx2, .next = &noeud3 };
+    Slist noeud1 = { .info = &tx1, .next = &noeud2 };
+    BYTE racine[HASHLENGTH];
+    noeud2.next = NULL;
+
+    verifier("Racine Merkle de deux transactions conforme au vecteur",
+             calculerRacineMerkle(&noeud1, 2, racine) &&
+             strcmp((const char *)racine,
+                    "5122511ef7c82d1775e4430414614cefa850f93bffe1f33b43c4e3b339814d16") == 0);
+
+    noeud2.next = &noeud3;
+    verifier("Racine Merkle impaire duplique la derniere feuille",
+             calculerRacineMerkle(&noeud1, 3, racine) &&
+             strcmp((const char *)racine,
+                    "5a97b37ae767be8f07b30a3f1f9fba8fa982267fb2938872140491e3e3268838") == 0);
+    verifier("Nombre de transactions incoherent refuse",
+             !calculerRacineMerkle(&noeud1, 4, racine));
+
+    return nbOK - okAvant;
+}
+
+/**
+ * @brief Vérifie le minage, le découpage en blocs et l'intégrité de la chaîne.
+ * @return Nombre de tests réussis dans ce groupe.
+ */
+static int testerCreationEtIntegriteBlocs(void)
+{
+    int okAvant = nbOK;
+    Blockchain blockchain = {0};
+    TransactionQueue file = {0};
+    initialiserFileTransactions(&file);
+
+    int initialisationOK = initialiserBlockchain(&blockchain, 1);
+    verifier("Initialisation pour le test de blocs", initialisationOK);
+    if (!initialisationOK)
+    {
+        detruireFileTransactions(&file);
+        return nbOK - okAvant;
+    }
+
+    for (int i = 0; i < MAXTX + 2; i++)
+    {
+        char cle[32];
+        snprintf(cle, sizeof(cle), "cle-%d", i);
+        Transaction transaction;
+        preparerTransaction(&transaction, (time_t)(100 + i), "demandeur",
+                            "NCK", cle, 10);
+        if (!ajouterTransactionFile(&file, &transaction))
+        {
+            verifier("Preparation des transactions de blocs", 0);
+            detruireFileTransactions(&file);
+            detruireBlockchain(&blockchain);
+            return nbOK - okAvant;
+        }
+    }
+    verifier("File de test contient MAXTX plus deux transactions",
+             file.size == (size_t)MAXTX + 2);
+
+    int premierAjout = creerEtAjouterBloc(&blockchain, &file, "mineur-A");
+    verifier("Premier bloc mine avec au plus MAXTX transactions", premierAjout);
+    verifier("Premier bloc consomme MAXTX transactions",
+             premierAjout && blockchain.nbBlocks == 2 &&
+             ((Block *)blockchain.blocklist->next->info)->nbTx == MAXTX &&
+             file.size == 2);
+
+    int secondAjout = creerEtAjouterBloc(&blockchain, &file, "mineur-B");
+    verifier("Second bloc traite les transactions restantes", secondAjout);
+    verifier("File vide et deux blocs de donnees ajoutes",
+             secondAjout && file.size == 0 && blockchain.nbBlocks == 3 &&
+             ((Block *)blockchain.blocklist->next->next->info)->nbTx == 2);
+    verifier("Hashes minés respectent la difficulté",
+             secondAjout &&
+             strspn((const char *)((Block *)blockchain.blocklist->next->info)->blockHash, "0") >= 1 &&
+             strspn((const char *)((Block *)blockchain.blocklist->next->next->info)->blockHash, "0") >= 1);
+    verifier("Chaîne multi-blocs valide", verifierIntegriteBlockchain(&blockchain));
+
+    Block *bloc1 = blockchain.blocklist->next->info;
+    Block *bloc2 = blockchain.blocklist->next->next->info;
+    BYTE hashPrecedent[HASHLENGTH];
+    memcpy(hashPrecedent, bloc2->previousHash, sizeof(hashPrecedent));
+    bloc2->previousHash[0] = bloc2->previousHash[0] == '0' ? '1' : '0';
+    verifier("Rupture du chainage detectee", !verifierIntegriteBlockchain(&blockchain));
+    memcpy(bloc2->previousHash, hashPrecedent, sizeof(hashPrecedent));
+
+    BYTE hashBloc[HASHLENGTH];
+    memcpy(hashBloc, bloc1->blockHash, sizeof(hashBloc));
+    bloc1->blockHash[0] = bloc1->blockHash[0] == '0' ? '1' : '0';
+    verifier("Hash de bloc modifie detecte", !verifierIntegriteBlockchain(&blockchain));
+    memcpy(bloc1->blockHash, hashBloc, sizeof(hashBloc));
+
+    BYTE racine[HASHLENGTH];
+    memcpy(racine, bloc1->merkleTree, sizeof(racine));
+    bloc1->merkleTree[0] = bloc1->merkleTree[0] == '0' ? '1' : '0';
+    verifier("Racine de Merkle modifiee detectee", !verifierIntegriteBlockchain(&blockchain));
+    memcpy(bloc1->merkleTree, racine, sizeof(racine));
+
+    Transaction *transactionDuBloc = bloc1->transactions->info;
+    char caractereCle = transactionDuBloc->Key[0];
+    transactionDuBloc->Key[0] = caractereCle == 'x' ? 'y' : 'x';
+    verifier("Contenu de transaction modifie detecte", !verifierIntegriteBlockchain(&blockchain));
+    transactionDuBloc->Key[0] = caractereCle;
+    verifier("Restauration rend la chaîne valide", verifierIntegriteBlockchain(&blockchain));
+
+    int nbBlocsAvantEchec = blockchain.nbBlocks;
+    Transaction invalide;
+    preparerTransaction(&invalide, 999, "demandeur", "NCK", "cle-invalide", 10);
+    int ajoutFileOK = ajouterTransactionFile(&file, &invalide);
+    blockchain.difficulty = -1;
+    verifier("Echec de minage conserve la transaction en file",
+             ajoutFileOK && !creerEtAjouterBloc(&blockchain, &file, "mineur-C") &&
+             file.size == 1 && blockchain.nbBlocks == nbBlocsAvantEchec);
+    blockchain.difficulty = 1;
+    detruireFileTransactions(&file);
+    detruireBlockchain(&blockchain);
+    return nbOK - okAvant;
+}
+
+/**
  * @brief Exécute les tests d'initialisation et de gestion de la file Phase 5.
  * @return 0 si tous les tests réussissent, 1 sinon.
  */
@@ -263,10 +415,14 @@ int main(void)
     int nbBlockchain = testerInitialisationBlockchain();
     int nbFile = testerFileTransactions();
     int nbHashes = testerHashesEtIntegrite();
+    int nbMerkle = testerArbresMerkle();
+    int nbBlocs = testerCreationEtIntegriteBlocs();
 
     printf("\nBILAN PHASE 5 : %d/%d tests reussis\n", nbOK, nbTests);
     printf("  Blockchain : %d tests reussis\n", nbBlockchain);
     printf("  File : %d tests reussis\n", nbFile);
     printf("  Hashs et integrite : %d tests reussis\n", nbHashes);
+    printf("  Arbres Merkle : %d tests reussis\n", nbMerkle);
+    printf("  Minage et blocs : %d tests reussis\n", nbBlocs);
     return nbOK == nbTests ? 0 : 1;
 }

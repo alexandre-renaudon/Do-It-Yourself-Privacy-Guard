@@ -10,6 +10,7 @@
  */
 static void calculerHash(const BYTE *donnees, size_t longueur, BYTE hashHex[HASHLENGTH])
 {
+    static const char caracteresHex[] = "0123456789abcdef";
     uint8_t hash[SHA256_BLOCK_SIZE];
     SHA256_CTX contexte;
 
@@ -18,7 +19,11 @@ static void calculerHash(const BYTE *donnees, size_t longueur, BYTE hashHex[HASH
     sha256_final(&contexte, hash);
 
     for (size_t i = 0; i < SHA256_BLOCK_SIZE; i++)
-        snprintf((char *)&hashHex[2 * i], 3, "%02x", (unsigned int)hash[i]);
+    {
+        hashHex[2 * i] = (BYTE)caracteresHex[hash[i] >> 4];
+        hashHex[2 * i + 1] = (BYTE)caracteresHex[hash[i] & 0x0f];
+    }
+    hashHex[HASHLENGTH - 1] = '\0';
 }
 
 static int hashHexadecimalValide(const BYTE hash[HASHLENGTH])
@@ -407,8 +412,13 @@ static int calculerTxid(const Transaction *transaction, BYTE txid[HASHLENGTH])
     sha256_init(&contexte);
     sha256_update(&contexte, premierHash, sizeof(premierHash));
     sha256_final(&contexte, secondHash);
+    static const char caracteresHex[] = "0123456789abcdef";
     for (size_t i = 0; i < SHA256_BLOCK_SIZE; i++)
-        snprintf((char *)&txid[2 * i], 3, "%02x", (unsigned int)secondHash[i]);
+    {
+        txid[2 * i] = (BYTE)caracteresHex[secondHash[i] >> 4];
+        txid[2 * i + 1] = (BYTE)caracteresHex[secondHash[i] & 0x0f];
+    }
+    txid[HASHLENGTH - 1] = '\0';
 
     return 1;
 }
