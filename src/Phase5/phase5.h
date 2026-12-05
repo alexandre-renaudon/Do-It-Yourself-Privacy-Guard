@@ -170,6 +170,22 @@ int traiterTransactionsEnAttente(Blockchain *blockchain, TransactionQueue *file,
                                  AccountRegistry *registry);
 
 /**
+ * @brief Lance la boucle interactive du registre de certification Phase 5.
+ *
+ * Initialise ses comptes, sa blockchain et sa file, puis permet de soumettre
+ * des déclarations/révocations, de miner les transactions en attente et de
+ * consulter les soldes. Les flux sont paramétrables pour faciliter les tests;
+ * l'application utilisera stdin, stdout et stderr.
+ *
+ * @param entree Flux de commandes utilisateur.
+ * @param sortie Flux des menus et messages d'information.
+ * @param erreur Flux des erreurs et refus de demandes.
+ * @return 1 si la boucle se termine normalement, 0 si l'initialisation ou un
+ *         flux échoue.
+ */
+int bouclePhase5(FILE *entree, FILE *sortie, FILE *erreur);
+
+/**
  * @brief Retire la transaction en tête de file.
  *
  * La transaction retournée appartient à l'appelant, qui doit la libérer avec

@@ -663,6 +663,291 @@ int traiterTransactionsEnAttente(Blockchain *blockchain, TransactionQueue *file,
     return 1;
 }
 
+static int lireLigne(FILE *entree, FILE *erreur, char *tampon, size_t capacite)
+{
+    if (fgets(tampon, (int)capacite, entree) == NULL)
+    {
+        if (ferror(entree))
+            fprintf(erreur, "Erreur de lecture de l'entree utilisateur.\n");
+        return 0;
+    }
+
+    size_t longueur = strlen(tampon);
+    if (longueur > 0 && tampon[longueur - 1] == '\n')
+    {
+        tampon[--longueur] = '\0';
+    }
+    else if (!feof(entree))
+    {
+        int caractere;
+        while ((caractere = fgetc(entree)) != '\n' && caractere != EOF)
+            ;
+        fprintf(erreur, "Entree trop longue (maximum %zu caracteres).\n", capacite - 1);
+        return -1;
+    }
+
+    if (longueur > 0 && tampon[longueur - 1] == '\r')
+        tampon[longueur - 1] = '\0';
+
+    return 1;
+}
+
+static int creerDemandeDepuisEntree(AccountRegistry *registry, TransactionQueue *file,
+                                    FILE *entree, FILE *sortie, FILE *erreur)
+{
+    static const char *evenements[] = {"NCK", "RCK", "NSK", "RSK"};
+    char nomUtilisateur[MAX_STRING];
+    char choixEvenement[16];
+    char cle[MAX_BUF];
+
+    fprintf(sortie, "Utilisateur demandeur (user1..user%u) : ", (unsigned int)MAX_USERS);
+    int resultatLecture = lireLigne(entree, erreur, nomUtilisateur, sizeof(nomUtilisateur));
+    if (resultatLecture == 0)
+        return 0;
+    if (resultatLecture < 0)
+        return 1;
+
+    fprintf(sortie, "Evenement : 1=NCK (declarer cle), 2=RCK (revoquer cle), "
+                    "3=NSK (declarer cle de signature), 4=RSK (revoquer cle de signature) : ");
+    resultatLecture = lireLigne(entree, erreur, choixEvenement, sizeof(choixEvenement));
+    if (resultatLecture == 0)
+        return 0;
+    if (resultatLecture < 0)
+        return 1;
+    if (choixEvenement[0] < '1' || choixEvenement[0] > '4' ||
+        choixEvenement[1] != '\0')
+    {
+        fprintf(erreur, "Evenement invalide; choisissez une valeur de 1 a 4.\n");
+        return 1;
+    }
+
+    fprintf(sortie, "Cle publique (texte ou representation hexadecimale) : ");
+    resultatLecture = lireLigne(entree, erreur, cle, sizeof(cle));
+    if (resultatLecture == 0)
+        return 0;
+    if (resultatLecture < 0)
+        return 1;
+    if (cle[0] == '\0')
+    {
+        fprintf(erreur, "La cle ne peut pas etre vide.\n");
+        return 1;
+    }
+
+    Transaction transaction = {0};
+    transaction.timestamp = time(NULL);
+    if (transaction.timestamp == (time_t)-1)
+    {
+        fprintf(erreur, "Impossible d'obtenir la date de la transaction.\n");
+        return 1;
+    }
+    transaction.txAmount = PHASE5_TRANSACTION_COST;
+    transaction.typeTx = (char *)evenements[(size_t)(choixEvenement[0] - '1')];
+    transaction.Key = cle;
+
+    int longueur = snprintf((char *)transaction.adSender,
+                            sizeof(transaction.adSender), "%s", nomUtilisateur);
+    if (longueur < 0 || (size_t)longueur >= sizeof(transaction.adSender))
+    {
+        fprintf(erreur, "Nom de demandeur trop long.\n");
+        return 1;
+    }
+    longueur = snprintf((char *)transaction.adReceiver,
+                        sizeof(transaction.adReceiver), "%s",
+                        PHASE5_INSTITUTION_ACCOUNT);
+    if (longueur < 0 || (size_t)longueur >= sizeof(transaction.adReceiver))
+    {
+        fprintf(erreur, "Destinataire trop long.\n");
+        return 1;
+    }
+
+    if (!soumettreTransaction(registry, file, &transaction))
+    {
+        fprintf(erreur, "Demande refusee : compte inconnu, solde insuffisant ou "
+                        "parametres invalides. Aucun debit n'a ete effectue.\n");
+        return 1;
+    }
+
+    fprintf(sortie, "Demande %s acceptee; %u tokens debites. "
+                    "%zu transaction(s) en attente.\n",
+            transaction.typeTx, PHASE5_TRANSACTION_COST, file->size);
+    return 1;
+}
+
+static void afficherEtatPhase5(const AccountRegistry *registry,
+                               const Blockchain *blockchain,
+                               const TransactionQueue *file,
+                               FILE *sortie)
+{
+    fprintf(sortie, "Blocs : %d | Transactions en attente : %zu\n",
+            blockchain->nbBlocks, file->size);
+    fprintf(sortie, "Soldes :\n");
+    for (size_t i = 0; i < registry->count; i++)
+        fprintf(sortie, "  %-12s %u tokens\n",
+                registry->accounts[i].user, registry->accounts[i].solde);
+}
+
+int bouclePhase5(FILE *entree, FILE *sortie, FILE *erreur)
+{
+    if (entree == NULL || sortie == NULL || erreur == NULL)
+        return 0;
+
+    AccountRegistry registry = {0};
+    TransactionQueue file = {0};
+    Blockchain blockchain = {0};
+    initialiserFileTransactions(&file);
+
+    if (!initialiserComptes(&registry) ||
+        !initialiserBlockchain(&blockchain, DIFFICULTY))
+    {
+        fprintf(erreur, "Impossible d'initialiser le registre Phase 5.\n");
+        detruireFileTransactions(&file);
+        detruireBlockchain(&blockchain);
+        return 0;
+    }
+
+    int continuer = 1;
+    int succes = 1;
+    while (continuer)
+    {
+        char choix[16];
+        fprintf(sortie,
+                "\n=== Registre de certification Phase 5 ===\n"
+                "1. Nouvelle declaration/revocation de cle\n"
+                "2. Miner le prochain bloc (%zu transaction(s) en attente)\n"
+                "3. Afficher l'etat et les soldes\n"
+                "0. Quitter\n"
+                "Choix : ",
+                file.size);
+
+        int resultatLecture = lireLigne(entree, erreur, choix, sizeof(choix));
+        if (resultatLecture == 0)
+        {
+            if (ferror(entree))
+                succes = 0;
+            break;
+        }
+        if (resultatLecture < 0)
+            continue;
+
+        if (strcmp(choix, "0") == 0)
+        {
+            if (file.size == 0)
+            {
+                continuer = 0;
+            }
+            else
+            {
+                char choixSortie[16];
+                fprintf(sortie,
+                        "%zu transaction(s) sont encore en attente. "
+                        "1=miner tout avant de quitter, 2=quitter en les abandonnant "
+                        "(frais conserves), 0=retour au menu : ",
+                        file.size);
+                resultatLecture = lireLigne(entree, erreur, choixSortie,
+                                            sizeof(choixSortie));
+                if (resultatLecture == 0)
+                {
+                    if (ferror(entree))
+                        succes = 0;
+                    else
+                        fprintf(erreur, "Fermeture avec %zu transaction(s) non minee(s); "
+                                        "les frais deja debites ne sont pas rembourses.\n",
+                                file.size);
+                    break;
+                }
+                if (resultatLecture < 0 || strcmp(choixSortie, "0") == 0)
+                {
+                    continue;
+                }
+                if (strcmp(choixSortie, "1") == 0)
+                {
+                    int tousLesBlocsAjoutes = 1;
+                    while (file.size > 0)
+                    {
+                        if (!traiterTransactionsEnAttente(&blockchain, &file, &registry))
+                        {
+                            fprintf(erreur, "Le minage a echoue; les transactions restantes "
+                                            "sont conservees. La boucle reste ouverte.\n");
+                            tousLesBlocsAjoutes = 0;
+                            break;
+                        }
+
+                        Slist *dernierNoeud = blockchain.blocklist;
+                        while (dernierNoeud->next != NULL)
+                            dernierNoeud = dernierNoeud->next;
+                        Block *bloc = dernierNoeud->info;
+                        fprintf(sortie, "Bloc %d mine par %s : %d transaction(s). "
+                                        "%zu transaction(s) restent en attente.\n",
+                                bloc->index, bloc->minerName, bloc->nbTx, file.size);
+                    }
+                    if (tousLesBlocsAjoutes)
+                        continuer = 0;
+                }
+                else if (strcmp(choixSortie, "2") == 0)
+                {
+                    fprintf(erreur, "Abandon de %zu transaction(s) en attente; "
+                                    "les frais deja debites ne sont pas rembourses.\n",
+                            file.size);
+                    continuer = 0;
+                }
+                else
+                {
+                    fprintf(erreur, "Choix invalide; entrez 0, 1 ou 2.\n");
+                }
+            }
+        }
+        else if (strcmp(choix, "1") == 0)
+        {
+            if (creerDemandeDepuisEntree(&registry, &file, entree, sortie, erreur) == 0)
+            {
+                if (ferror(entree))
+                    succes = 0;
+                break;
+            }
+        }
+        else if (strcmp(choix, "2") == 0)
+        {
+            if (file.size == 0)
+            {
+                fprintf(sortie, "Aucune transaction a miner.\n");
+            }
+            else if (traiterTransactionsEnAttente(&blockchain, &file, &registry))
+            {
+                Slist *dernierNoeud = blockchain.blocklist;
+                while (dernierNoeud->next != NULL)
+                    dernierNoeud = dernierNoeud->next;
+                Block *bloc = dernierNoeud->info;
+                fprintf(sortie, "Bloc %d mine par %s : %d transaction(s). "
+                                "%zu transaction(s) restent en attente.\n",
+                        bloc->index, bloc->minerName, bloc->nbTx, file.size);
+            }
+            else
+            {
+                fprintf(erreur, "Echec du traitement; le bloc n'a pas ete ajoute "
+                                "et les transactions restent en attente.\n");
+            }
+        }
+        else if (strcmp(choix, "3") == 0)
+        {
+            afficherEtatPhase5(&registry, &blockchain, &file, sortie);
+        }
+        else
+        {
+            fprintf(erreur, "Choix invalide; entrez 0, 1, 2 ou 3.\n");
+        }
+
+        if (ferror(sortie) || ferror(erreur))
+        {
+            succes = 0;
+            break;
+        }
+    }
+
+    detruireFileTransactions(&file);
+    detruireBlockchain(&blockchain);
+    return succes;
+}
+
 static int calculerTxid(const Transaction *transaction, BYTE txid[HASHLENGTH])
 {
     if (transaction == NULL || txid == NULL)

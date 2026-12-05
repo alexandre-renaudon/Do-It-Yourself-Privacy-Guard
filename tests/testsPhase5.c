@@ -768,6 +768,72 @@ static int testerTraitementEconomique(void)
 }
 
 /**
+ * @brief Vérifie la boucle Phase 5 sur une session utilisateur simulée.
+ * @return Nombre de tests réussis dans ce groupe.
+ */
+static int testerBouclePhase5(void)
+{
+    int okAvant = nbOK;
+    FILE *entree = tmpfile();
+    FILE *sortie = tmpfile();
+    FILE *erreur = tmpfile();
+
+    if (entree == NULL || sortie == NULL || erreur == NULL)
+    {
+        verifier("Creation des flux de test de la boucle", 0);
+        if (entree != NULL)
+            fclose(entree);
+        if (sortie != NULL)
+            fclose(sortie);
+        if (erreur != NULL)
+            fclose(erreur);
+        return nbOK - okAvant;
+    }
+
+    int preparationOK =
+        fputs("9\n1\nuser1\n1\ncle-boucle\n3\n0\n1\n", entree) >= 0 &&
+        fflush(entree) == 0;
+    rewind(entree);
+    verifier("Preparation de la session interactive simulee", preparationOK);
+
+    int boucleOK = preparationOK && bouclePhase5(entree, sortie, erreur);
+    verifier("La boucle Phase 5 termine normalement", boucleOK);
+
+    char sortieCapturee[4096];
+    if (fflush(sortie) != 0 || fseek(sortie, 0, SEEK_SET) != 0)
+    {
+        verifier("Lecture de la sortie de la boucle", 0);
+    }
+    else
+    {
+        size_t longueur = fread(sortieCapturee, 1, sizeof(sortieCapturee) - 1, sortie);
+        sortieCapturee[longueur] = '\0';
+        verifier("La boucle refuse le choix invalide puis accepte la demande",
+                 strstr(sortieCapturee, "Demande NCK acceptee") != NULL);
+        verifier("La boucle affiche les comptes et les soldes",
+                 strstr(sortieCapturee, "Soldes :") != NULL &&
+                 strstr(sortieCapturee, "user1") != NULL);
+        verifier("La boucle traite les transactions en attente",
+                 strstr(sortieCapturee, "Bloc 1 mine par") != NULL &&
+                 strstr(sortieCapturee, "0 transaction(s) restent en attente") != NULL);
+        verifier("La sortie propose de miner avant d'abandonner les demandes",
+                 strstr(sortieCapturee, "miner tout avant de quitter") != NULL);
+    }
+
+    char erreursCapturees[512];
+    rewind(erreur);
+    size_t longueurErreurs = fread(erreursCapturees, 1, sizeof(erreursCapturees) - 1, erreur);
+    erreursCapturees[longueurErreurs] = '\0';
+    verifier("La boucle signale les choix utilisateur invalides",
+             strstr(erreursCapturees, "Choix invalide") != NULL);
+
+    fclose(entree);
+    fclose(sortie);
+    fclose(erreur);
+    return nbOK - okAvant;
+}
+
+/**
  * @brief Exécute les tests d'initialisation et de gestion de la file Phase 5.
  * @return 0 si tous les tests réussissent, 1 sinon.
  */
@@ -782,6 +848,7 @@ int main(void)
     int nbBlocs = testerCreationEtIntegriteBlocs();
     int nbComptes = testerComptesEtTokens();
     int nbEconomique = testerTraitementEconomique();
+    int nbBoucle = testerBouclePhase5();
 
     printf("\nBILAN PHASE 5 : %d/%d tests reussis\n", nbOK, nbTests);
     printf("  Blockchain : %d tests reussis\n", nbBlockchain);
@@ -791,5 +858,6 @@ int main(void)
     printf("  Minage et blocs : %d tests reussis\n", nbBlocs);
     printf("  Comptes et tokens : %d tests reussis\n", nbComptes);
     printf("  Traitement economique : %d tests reussis\n", nbEconomique);
+    printf("  Boucle Phase 5 : %d tests reussis\n", nbBoucle);
     return nbOK == nbTests ? 0 : 1;
 }
