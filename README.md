@@ -39,6 +39,18 @@ Le programme principal propose un menu permettant de lancer l'interpréteur des 
 
 Dans le registre de la phase 5, il est possible de soumettre une déclaration ou une révocation de clé, de miner les transactions en attente et de consulter les soldes. En quittant avec des transactions en attente, le programme demande s'il faut les miner ou confirmer leur abandon.
 
+### Phase 5 : registre de certification
+
+La boucle initialise les comptes `user1` à `user5` avec 100 tokens chacun et le compte `institution` avec 1000 tokens. Une demande de déclaration ou de révocation est envoyée à l'institution, coûte 10 tokens et est mise en file. Le minage traite au plus `MAXTX` demandes par bloc et verse 2 tokens au mineur choisi parmi les utilisateurs. Les demandes acceptées portent les codes `NCK`, `RCK`, `NSK` et `RSK`.
+
+Pour compiler et lancer la suite de tests de la phase 5 :
+
+```sh
+make phase5-test
+```
+
+Cette boucle et ses données sont en mémoire : les comptes et la blockchain sont réinitialisés à chaque nouvelle entrée dans le registre.
+
 ### Options et nettoyage
 
 Par défaut, la compilation utilise les options d'optimisation `-O3 -DNDEBUG`. Pour compiler en mode débogage :
