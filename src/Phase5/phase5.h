@@ -3,11 +3,99 @@
 
 #include "../outils/bc_rsa.h"
 
+/**
+ * @brief File FIFO de transactions en attente d'inclusion dans un bloc.
+ *
+ * Les noeuds sont détenus par la file et référencent des copies de
+ * Transaction. front désigne le prochain élément à retirer, rear le dernier
+ * élément ajouté, et size le nombre d'éléments actuellement en attente.
+ */
 typedef struct transaction_queue {
     Slist *front;
     Slist *rear;
     size_t size;
 } TransactionQueue;
+
+#define PHASE5_INSTITUTION_ACCOUNT "institution"
+#define PHASE5_INITIAL_USER_TOKENS 100U
+#define PHASE5_INITIAL_INSTITUTION_TOKENS 1000U
+
+/**
+ * @brief Registre fixe des comptes utilisateurs et du compte de l'institution.
+ *
+ * accounts contient au plus MAX_USERS comptes utilisateurs et un compte
+ * institutionnel. Seuls les éléments de l'intervalle [0, count) sont valides;
+ * count est fixé par initialiserComptes().
+ */
+typedef struct account_registry {
+    Account accounts[MAX_USERS + 1];
+    size_t count;
+} AccountRegistry;
+
+/**
+ * @brief Crée les comptes user1..userN et le compte de l'institution.
+ *
+ * Chaque utilisateur reçoit PHASE5_INITIAL_USER_TOKENS tokens et
+ * l'institution reçoit PHASE5_INITIAL_INSTITUTION_TOKENS.
+ *
+ * @param registry Registre de comptes à initialiser.
+ * @return 1 en cas de succès, 0 si le pointeur est invalide.
+ */
+int initialiserComptes(AccountRegistry *registry);
+
+/**
+ * @brief Recherche un compte dans le registre.
+ * @param registry Registre de comptes.
+ * @param nom Nom exact du compte.
+ * @return Pointeur vers le compte, ou NULL si le registre ou le nom est invalide.
+ */
+Account *trouverCompte(AccountRegistry *registry, const char *nom);
+
+/**
+ * @brief Débite un montant positif si le compte en possède suffisamment.
+ * @param registry Registre de comptes.
+ * @param nom Nom du compte à débiter.
+ * @param montant Nombre de tokens à débiter.
+ * @return 1 si le débit est effectué, 0 sinon.
+ */
+int debiterTokens(AccountRegistry *registry, const char *nom, uint32_t montant);
+
+/**
+ * @brief Crédite un montant positif si le solde ne dépasse pas UINT32_MAX.
+ * @param registry Registre de comptes.
+ * @param nom Nom du compte à créditer.
+ * @param montant Nombre de tokens à créditer.
+ * @return 1 si le crédit est effectué, 0 sinon.
+ */
+int crediterTokens(AccountRegistry *registry, const char *nom, uint32_t montant);
+
+/**
+ * @brief Transfère atomiquement des tokens entre deux comptes.
+ * @param registry Registre de comptes.
+ * @param expediteur Compte débité.
+ * @param destinataire Compte crédité.
+ * @param montant Nombre positif de tokens à transférer.
+ * @return 1 si le transfert est effectué, 0 en cas d'erreur ou de solde insuffisant.
+ */
+int transfererTokens(AccountRegistry *registry, const char *expediteur,
+                     const char *destinataire, uint32_t montant);
+
+/**
+ * @brief Règle le coût d'une demande puis verse la récompense du mineur.
+ *
+ * Le demandeur paie d'abord le coût à l'institution, qui verse ensuite la
+ * récompense au mineur. Le règlement est atomique : aucun solde ne change si
+ * une validation échoue. La récompense doit être strictement inférieure au coût.
+ *
+ * @param registry Registre de comptes.
+ * @param demandeur Utilisateur qui paie la demande.
+ * @param mineur Utilisateur récompensé.
+ * @param cout Coût positif payé à l'institution.
+ * @param recompense Récompense positive, strictement inférieure au coût.
+ * @return 1 si le règlement est effectué, 0 sinon.
+ */
+int reglerTransactionTokens(AccountRegistry *registry, const char *demandeur,
+                            const char *mineur, uint32_t cout, uint32_t recompense);
 
 /**
  * @brief Initialise une blockchain avec un bloc genesis vide et non mine.

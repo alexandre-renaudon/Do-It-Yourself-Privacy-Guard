@@ -2,6 +2,194 @@
 
 #include <limits.h>
 
+static int trouverIndexCompte(const AccountRegistry *registry, const char *nom)
+{
+    if (registry == NULL || nom == NULL || registry->count != MAX_USERS + 1 ||
+        strlen(nom) >= MAX_STRING)
+        return -1;
+
+    for (size_t i = 0; i < registry->count; i++)
+    {
+        if (memchr(registry->accounts[i].user, '\0', sizeof(registry->accounts[i].user)) == NULL)
+            return -1;
+        if (strcmp(registry->accounts[i].user, nom) == 0)
+            return (int)i;
+    }
+
+    return -1;
+}
+
+/**
+ * @brief Initialise les comptes prédéfinis des utilisateurs et de l'institution.
+ * @param registry Registre de comptes à initialiser.
+ * @return 1 en cas de succès, 0 si le pointeur est invalide.
+ */
+int initialiserComptes(AccountRegistry *registry)
+{
+    if (registry == NULL)
+        return 0;
+
+    memset(registry, 0, sizeof(*registry));
+
+    for (size_t i = 0; i < MAX_USERS; i++)
+    {
+        int longueur = snprintf(registry->accounts[i].user,
+                                sizeof(registry->accounts[i].user),
+                                "user%zu", i + 1);
+        if (longueur < 0 || (size_t)longueur >= sizeof(registry->accounts[i].user))
+        {
+            memset(registry, 0, sizeof(*registry));
+            return 0;
+        }
+        registry->accounts[i].solde = PHASE5_INITIAL_USER_TOKENS;
+    }
+
+    size_t indexInstitution = MAX_USERS;
+    int longueur = snprintf(registry->accounts[indexInstitution].user,
+                            sizeof(registry->accounts[indexInstitution].user),
+                            "%s", PHASE5_INSTITUTION_ACCOUNT);
+    if (longueur < 0 || (size_t)longueur >= sizeof(registry->accounts[indexInstitution].user))
+    {
+        memset(registry, 0, sizeof(*registry));
+        return 0;
+    }
+
+    registry->accounts[indexInstitution].solde = PHASE5_INITIAL_INSTITUTION_TOKENS;
+    registry->count = MAX_USERS + 1;
+    return 1;
+}
+
+/**
+ * @brief Recherche un compte dans le registre.
+ * @param registry Registre de comptes.
+ * @param nom Nom exact du compte.
+ * @return Pointeur vers le compte, ou NULL si le registre ou le nom est invalide.
+ */
+Account *trouverCompte(AccountRegistry *registry, const char *nom)
+{
+    int index = trouverIndexCompte(registry, nom);
+    return index < 0 ? NULL : &registry->accounts[index];
+}
+
+/**
+ * @brief Débite un montant positif si le compte en possède suffisamment.
+ * @param registry Registre de comptes.
+ * @param nom Nom du compte à débiter.
+ * @param montant Nombre de tokens à débiter.
+ * @return 1 si le débit est effectué, 0 sinon.
+ */
+int debiterTokens(AccountRegistry *registry, const char *nom, uint32_t montant)
+{
+    Account *compte = trouverCompte(registry, nom);
+    if (compte == NULL || montant == 0 || compte->solde < montant)
+        return 0;
+
+    compte->solde -= montant;
+    return 1;
+}
+
+/**
+ * @brief Crédite un montant positif si le solde ne dépasse pas UINT32_MAX.
+ * @param registry Registre de comptes.
+ * @param nom Nom du compte à créditer.
+ * @param montant Nombre de tokens à créditer.
+ * @return 1 si le crédit est effectué, 0 sinon.
+ */
+int crediterTokens(AccountRegistry *registry, const char *nom, uint32_t montant)
+{
+    Account *compte = trouverCompte(registry, nom);
+    if (compte == NULL || montant == 0 || UINT32_MAX - compte->solde < montant)
+        return 0;
+
+    compte->solde += montant;
+    return 1;
+}
+
+/**
+ * @brief Transfère atomiquement des tokens entre deux comptes.
+ * @param registry Registre de comptes.
+ * @param expediteur Compte débité.
+ * @param destinataire Compte crédité.
+ * @param montant Nombre positif de tokens à transférer.
+ * @return 1 si le transfert est effectué, 0 en cas d'erreur ou de solde insuffisant.
+ */
+int transfererTokens(AccountRegistry *registry, const char *expediteur,
+                     const char *destinataire, uint32_t montant)
+{
+    int indexExpediteur = trouverIndexCompte(registry, expediteur);
+    int indexDestinataire = trouverIndexCompte(registry, destinataire);
+    if (indexExpediteur < 0 || indexDestinataire < 0 || montant == 0)
+        return 0;
+    if (indexExpediteur == indexDestinataire)
+        return 1;
+
+    uint64_t soldeExpediteur = registry->accounts[indexExpediteur].solde;
+    uint64_t soldeDestinataire = registry->accounts[indexDestinataire].solde;
+
+    if (soldeExpediteur < montant)
+        return 0;
+
+    soldeExpediteur -= montant;
+    soldeDestinataire += montant;
+    if (soldeDestinataire > UINT32_MAX)
+        return 0;
+
+    registry->accounts[indexExpediteur].solde = (uint32_t)soldeExpediteur;
+    registry->accounts[indexDestinataire].solde = (uint32_t)soldeDestinataire;
+    return 1;
+}
+
+/**
+ * @brief Règle atomiquement le coût d'une demande et la récompense du mineur.
+ *
+ * Le demandeur et le mineur doivent être des comptes utilisateur distincts
+ * de l'institution. Ils peuvent être le même utilisateur.
+ *
+ * @param registry Registre de comptes.
+ * @param demandeur Utilisateur qui paie la demande.
+ * @param mineur Utilisateur récompensé.
+ * @param cout Coût positif payé à l'institution.
+ * @param recompense Récompense positive, strictement inférieure au coût.
+ * @return 1 si le règlement est effectué, 0 sinon.
+ */
+int reglerTransactionTokens(AccountRegistry *registry, const char *demandeur,
+                            const char *mineur, uint32_t cout, uint32_t recompense)
+{
+    int indexDemandeur = trouverIndexCompte(registry, demandeur);
+    int indexMineur = trouverIndexCompte(registry, mineur);
+    int indexInstitution = trouverIndexCompte(registry, PHASE5_INSTITUTION_ACCOUNT);
+
+    if (indexDemandeur < 0 || indexMineur < 0 || indexInstitution < 0 ||
+        indexDemandeur == indexInstitution || indexMineur == indexInstitution ||
+        cout == 0 || recompense == 0 || recompense >= cout)
+        return 0;
+
+    uint64_t soldes[MAX_USERS + 1];
+    for (size_t i = 0; i < registry->count; i++)
+        soldes[i] = registry->accounts[i].solde;
+
+    if (soldes[indexDemandeur] < cout)
+        return 0;
+    soldes[indexDemandeur] -= cout;
+    soldes[indexInstitution] += cout;
+
+    if (soldes[indexInstitution] < recompense)
+        return 0;
+    soldes[indexInstitution] -= recompense;
+    soldes[indexMineur] += recompense;
+
+    for (size_t i = 0; i < registry->count; i++)
+    {
+        if (soldes[i] > UINT32_MAX)
+            return 0;
+    }
+
+    for (size_t i = 0; i < registry->count; i++)
+        registry->accounts[i].solde = (uint32_t)soldes[i];
+
+    return 1;
+}
+
 /**
  * @brief Calcule le SHA-256 d'un segment et l'écrit en hexadécimal.
  * @param donnees Octets à hacher.

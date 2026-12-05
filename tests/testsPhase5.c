@@ -405,6 +405,108 @@ static int testerCreationEtIntegriteBlocs(void)
 }
 
 /**
+ * @brief Vérifie la création des comptes, les transferts et le règlement des tokens.
+ * @return Nombre de tests réussis dans ce groupe.
+ */
+static int testerComptesEtTokens(void)
+{
+    int okAvant = nbOK;
+    AccountRegistry registry = {0};
+
+    verifier("Initialisation des comptes", initialiserComptes(&registry));
+    verifier("Nombre de comptes utilisateur et institution",
+             registry.count == MAX_USERS + 1);
+    verifier("Solde initial du premier utilisateur",
+             trouverCompte(&registry, "user1") != NULL &&
+             trouverCompte(&registry, "user1")->solde == PHASE5_INITIAL_USER_TOKENS);
+    verifier("Solde initial du dernier utilisateur",
+             trouverCompte(&registry, "user5") != NULL &&
+             trouverCompte(&registry, "user5")->solde == PHASE5_INITIAL_USER_TOKENS);
+    verifier("Solde initial de l'institution",
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT) != NULL &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde ==
+                 PHASE5_INITIAL_INSTITUTION_TOKENS);
+    verifier("Compte inconnu absent", trouverCompte(&registry, "user-inconnu") == NULL);
+    verifier("Pointeur nul refuse pour initialiser", !initialiserComptes(NULL));
+
+    verifier("Debit de tokens effectue", debiterTokens(&registry, "user1", 25) &&
+             trouverCompte(&registry, "user1")->solde == 75);
+    verifier("Debit superieur au solde refuse sans changement",
+             !debiterTokens(&registry, "user1", 76) &&
+             trouverCompte(&registry, "user1")->solde == 75);
+    verifier("Debit de zero refuse", !debiterTokens(&registry, "user1", 0));
+    verifier("Credit effectue", crediterTokens(&registry, "user1", 5) &&
+             trouverCompte(&registry, "user1")->solde == 80);
+
+    verifier("Transfert utilisateur vers institution",
+             transfererTokens(&registry, "user1", PHASE5_INSTITUTION_ACCOUNT, 10) &&
+             trouverCompte(&registry, "user1")->solde == 70 &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde ==
+                 PHASE5_INITIAL_INSTITUTION_TOKENS + 10);
+    uint32_t soldeUser2 = trouverCompte(&registry, "user2")->solde;
+    uint32_t soldeInstitution = trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde;
+    verifier("Transfert non finançable atomique",
+             !transfererTokens(&registry, "user2", PHASE5_INSTITUTION_ACCOUNT, 101) &&
+             trouverCompte(&registry, "user2")->solde == soldeUser2 &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde == soldeInstitution);
+    verifier("Transfert de zero refuse", !transfererTokens(&registry, "user1", "user2", 0));
+    verifier("Transfert vers le meme compte ne modifie pas le solde",
+             transfererTokens(&registry, "user1", "user1", 10) &&
+             trouverCompte(&registry, "user1")->solde == 70);
+
+    uint32_t balanceAvantDemandeur = trouverCompte(&registry, "user2")->solde;
+    uint32_t balanceAvantMineur = trouverCompte(&registry, "user3")->solde;
+    uint32_t balanceAvantCaisse = trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde;
+    verifier("Reglement cout et recompense",
+             reglerTransactionTokens(&registry, "user2", "user3", 20, 5) &&
+             trouverCompte(&registry, "user2")->solde == balanceAvantDemandeur - 20 &&
+             trouverCompte(&registry, "user3")->solde == balanceAvantMineur + 5 &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde ==
+                 balanceAvantCaisse + 15);
+
+    balanceAvantDemandeur = trouverCompte(&registry, "user2")->solde;
+    balanceAvantCaisse = trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde;
+    verifier("Recompense au demandeur geree sans double debit",
+             reglerTransactionTokens(&registry, "user2", "user2", 10, 3) &&
+             trouverCompte(&registry, "user2")->solde == balanceAvantDemandeur - 7 &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde ==
+                 balanceAvantCaisse + 7);
+
+    balanceAvantDemandeur = trouverCompte(&registry, "user2")->solde;
+    balanceAvantMineur = trouverCompte(&registry, "user3")->solde;
+    balanceAvantCaisse = trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde;
+    verifier("Cout superieur au solde refuse atomiquement",
+             !reglerTransactionTokens(&registry, "user2", "user3", 1000, 1) &&
+             trouverCompte(&registry, "user2")->solde == balanceAvantDemandeur &&
+             trouverCompte(&registry, "user3")->solde == balanceAvantMineur &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde == balanceAvantCaisse);
+    verifier("Recompense egale au cout refusee",
+             !reglerTransactionTokens(&registry, "user2", "user3", 10, 10));
+    verifier("Institution ne peut pas etre demandeur ou mineur",
+             !reglerTransactionTokens(&registry, PHASE5_INSTITUTION_ACCOUNT,
+                                      "user3", 10, 1) &&
+             !reglerTransactionTokens(&registry, "user2",
+                                      PHASE5_INSTITUTION_ACCOUNT, 10, 1));
+
+    Account *user4 = trouverCompte(&registry, "user4");
+    user4->solde = UINT32_MAX;
+    balanceAvantDemandeur = trouverCompte(&registry, "user2")->solde;
+    balanceAvantCaisse = trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde;
+    verifier("Depassement de solde refuse sans modifier les comptes",
+             !reglerTransactionTokens(&registry, "user2", "user4", 10, 5) &&
+             trouverCompte(&registry, "user2")->solde == balanceAvantDemandeur &&
+             trouverCompte(&registry, "user4")->solde == UINT32_MAX &&
+             trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde == balanceAvantCaisse);
+
+    user4->solde = UINT32_MAX;
+    verifier("Credit provoquant un overflow refuse",
+             !crediterTokens(&registry, "user4", 1) &&
+             trouverCompte(&registry, "user4")->solde == UINT32_MAX);
+
+    return nbOK - okAvant;
+}
+
+/**
  * @brief Exécute les tests d'initialisation et de gestion de la file Phase 5.
  * @return 0 si tous les tests réussissent, 1 sinon.
  */
@@ -417,6 +519,7 @@ int main(void)
     int nbHashes = testerHashesEtIntegrite();
     int nbMerkle = testerArbresMerkle();
     int nbBlocs = testerCreationEtIntegriteBlocs();
+    int nbComptes = testerComptesEtTokens();
 
     printf("\nBILAN PHASE 5 : %d/%d tests reussis\n", nbOK, nbTests);
     printf("  Blockchain : %d tests reussis\n", nbBlockchain);
@@ -424,5 +527,6 @@ int main(void)
     printf("  Hashs et integrite : %d tests reussis\n", nbHashes);
     printf("  Arbres Merkle : %d tests reussis\n", nbMerkle);
     printf("  Minage et blocs : %d tests reussis\n", nbBlocs);
+    printf("  Comptes et tokens : %d tests reussis\n", nbComptes);
     return nbOK == nbTests ? 0 : 1;
 }
