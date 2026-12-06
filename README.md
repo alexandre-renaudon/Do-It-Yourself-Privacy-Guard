@@ -39,6 +39,21 @@ Le programme principal propose un menu permettant de lancer l'interpréteur des 
 
 Dans le registre de la phase 5, il est possible de soumettre une déclaration ou une révocation de clé, de miner les transactions en attente et de consulter les soldes. En quittant avec des transactions en attente, le programme demande s'il faut les miner ou confirmer leur abandon.
 
+### Compiler et lancer les tests de la phase 4
+
+La cible `phase4` compile le programme de tests des fonctions de signature et de SHA-256. Pour lancer ces tests :
+
+```sh
+make phase4
+./bin/phase4
+```
+
+Les tests des commandes de phase 4 intégrées à l'interpréteur sont également exécutés avec :
+
+```sh
+make phase3-test
+```
+
 ### Phase 5 : registre de certification
 
 La boucle initialise les comptes `user1` à `user5` avec 100 tokens chacun et le compte `institution` avec 1000 tokens. Une demande de déclaration ou de révocation est envoyée à l'institution, coûte 10 tokens et est mise en file. Le minage traite au plus `MAXTX` demandes par bloc et verse 2 tokens au mineur choisi parmi les utilisateurs. Les demandes acceptées portent les codes `NCK`, `RCK`, `NSK` et `RSK`.
@@ -204,6 +219,65 @@ Le résultat est affiché sous la forme d'un bilan global `[OK]` ou `[ECHEC]`.
 - **Autres commandes** : création de fichiers de requête `certify` et `revoke`, et sauvegarde d'une clé publique.
 - **Erreurs et saisies interrompues** : fichiers absents, échecs d'ouverture, EOF dans l'interpréteur et les menus, choix invalide et contact inexistant. Les tests vérifient que l'interpréteur ne s'arrête pas prématurément.
 
-Dernier résultat obtenu : **BILAN PHASE 3 : OK (72/72 tests réussis)**.
+Dernier résultat obtenu : **BILAN PHASE 3 : OK (82/82 tests réussis)**.
 
 La commande `save` protège désormais le fichier par les droits système POSIX `0600` : seul le propriétaire du fichier peut le lire ou le modifier. Il reste stocké en texte clair ; cette protection ne protège donc pas contre le propriétaire lui-même, `root`, ou un accès au support de stockage depuis un autre système. Le test vérifie que des droits plus ouverts sur un fichier existant sont également ramenés à `0600`.
+
+
+## Phase 4 - Signatures et SHA-256
+
+### Compilation et exécution des tests
+
+Depuis la racine du dépôt :
+
+```sh
+make phase4
+./bin/phase4
+make phase3-test
+```
+
+Le programme `bin/phase4` teste les fonctions de calcul, de signature et de vérification. La cible `phase3-test` teste leur utilisation depuis l'interpréteur.
+
+### Fonctionnalités et commandes
+
+Les fonctions de calcul sont regroupées dans `src/Phase4/phase4.c`. Les commandes qui les utilisent sont intégrées à l'interpréteur dans `src/Phase3/phase3.c`.
+
+Le digest SHA-256 est calculé sur les octets du fichier, clair ou chiffré. Son résultat de 32 octets est représenté par 64 caractères hexadécimaux.
+
+Pour utiliser les commandes, lancer le programme principal :
+
+```sh
+make
+./bin/main
+```
+
+Sélectionner ensuite le module de l'interpréteur des phases 3–4 dans le menu principal.
+
+Les commandes disponibles sont :
+
+- `sha256 <fileIn>` : affiche le digest SHA-256 du fichier.
+- `signtext <fileIn> <keyid> <fileOut>` : signe le digest avec une clé privée personnelle de type `sign` et enregistre la signature en Base64.
+- `verifysign <fileIn> <fileSign> <keyid|idcontact/idclef>` : vérifie une signature en Base64 avec une clé publique de type `sign`.
+- `signcrypt <fileIn> <digestBin> <signatureBin> <cleCrypt> <cleSign>` : chiffre le digest avec une clé publique de chiffrement, puis le signe avec une clé privée de signature. Les deux fichiers de sortie sont binaires.
+- `verifycrypt <fileIn> <signatureBin> <cleSign> <cleCrypt>` : vérifie la signature avec la clé publique du signataire, déchiffre le digest avec la clé privée du destinataire et le compare au digest recalculé du fichier.
+
+Les clés sont créées avec `newkeys <keyid> <crypt|sign>`. Utiliser deux paires distinctes pour le chiffrement et la signature.
+
+Les clés publiques des contacts sont accessibles avec la syntaxe `idcontact/idclef`. Les opérations de signature et de déchiffrement utilisent les clés privées personnelles.
+
+### Tests réalisés
+
+Les tests de `tests/testsPhase4.c` vérifient :
+
+- **Calcul du digest** : texte `abc`, fichier vide, données binaires, fichier dépassant 1024 octets et refus d'un fichier absent.
+- **Signature du digest** : création, vérification valide, refus d'une mauvaise clé publique, d'un fichier modifié et d'une signature tronquée.
+- **Digest chiffré et signé** : création, vérification valide, refus des mauvaises clés, d'un message modifié et d'une signature tronquée.
+
+Le groupe ajouté à `tests/testsPhase3.c` vérifie les commandes depuis l'interpréteur, l'utilisation des clés publiques des contacts, le refus des opérations nécessitant leurs clés privées et la poursuite de l'interpréteur après les erreurs.
+
+Derniers résultats obtenus :
+
+- **Tests des fonctions de phase 4 : 16/16 réussis.**
+- **Tests de l'interpréteur : 82/82 réussis**, dont 10 contrôles ajoutés pour la phase 4.
+
+Le message d'erreur concernant le fichier absent est attendu : il correspond à un test de refus.
