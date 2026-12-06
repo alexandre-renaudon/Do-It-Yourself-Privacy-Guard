@@ -59,12 +59,12 @@ Pour les tâches suivantes, il faut suivre ce qui est dit dans la Phase 3 ET le 
 
 ### Phase 4
 
-- [ ] Gestion des signatures et du SHA-256
+- [x] Gestion des signatures et du SHA-256
     - [x] Calculer le digest SHA-256 d'un fichier <mark>|**Alex - Terminé** | </mark>
     - [x] Adapter la signature et la vérification pour utiliser le digest <mark>| **Alex - Terminé** | </mark>
     - [x] Gérer la signature d'un digest chiffré <mark>| **Alex - Terminé** | </mark>
     - [x] Tests de la Phase 4 <mark>| **Alex - Terminé** | </mark>
-    - [ ] Mettre à jour le README <mark>| **Alex** | </mark>
+    - [X] Mettre à jour le README <mark>| **Alex - Terminé** | </mark>
 
 ### Phase 5
 	
