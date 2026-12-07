@@ -18,8 +18,16 @@
 #include <unistd.h>
 #include "../Phase2/phase2.h"
 
-//Prototypage des fonctions de l'interprete
-
+/**
+ * @brief Lance l'interpreteur interactif des phases 3 et 4.
+ *
+ * Lit les commandes sur stdin, affiche les resultats sur stdout et les erreurs
+ * sur stderr. Les commandes invalides ou refusees n'arretent pas la boucle;
+ * l'utilisateur peut poursuivre avec une nouvelle commande. La boucle se
+ * termine lorsque la commande quit est saisie ou lorsque l'entree atteint EOF.
+ *
+ * @return Aucun statut; les erreurs sont signalees par les messages affiches.
+ */
 void interprete();
 
 #endif

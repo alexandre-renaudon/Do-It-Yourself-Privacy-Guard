@@ -37,6 +37,8 @@ OBJ_PHASE2 = $(OBJDIR)/testsPhase2.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(
 
 OBJ_PHASE3 =  $(OBJDIR)/main.o $(OBJDIR)/rsa_tools.o $(OBJDIR)/bezout.o $(OBJDIR)/phase1.o $(OBJDIR)/other_base64.o $(OBJDIR)/utils.o $(OBJDIR)/int2char.o $(OBJDIR)/phase2.o $(OBJDIR)/phase3.o $(OBJDIR)/phase4.o $(OBJDIR)/sha256.o
 OBJ_TEST_PHASE3 = $(OBJDIR)/testsPhase3.o $(filter-out $(OBJDIR)/main.o,$(OBJ_PHASE3))
+# Les fonctionnalites supplementaires demandees dans le sujet (consultations
+# de la blockchain et des cles) sont dans bin/main : menu -> 2 -> 4.
 OBJ_APP = $(OBJ_PHASE3) $(OBJDIR)/phase5.o
 
 #Source for phase 4
