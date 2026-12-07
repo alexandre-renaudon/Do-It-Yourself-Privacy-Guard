@@ -118,11 +118,6 @@ $(OBJDIR) $(BINDIR) $(FILEDIR) $(LOGDIR) :
 .PHONY: all phase1 phase2 phase3 phase4 phase5 clean
 
 clean: 
-	rm -f $(OBJDIR)/*.o
-	rmdir $(OBJDIR)
-	rm -f $(BINDIR)/*
-	rmdir $(BINDIR)
-	rm -f $(FILEDIR)/*
-	rmdir $(FILEDIR)
-	rm -f $(LOGDIR)/*
-	rmdir  $(LOGDIR)
+	@echo "Nettoyage des seuls objets et executables connus; fichiers de fichiers/ et logs/ conserves."
+	rm -f $(sort $(OBJ_APP) $(OBJ_PHASE1) $(OBJ_PHASE2) $(OBJ_TEST_PHASE3) $(OBJ_PHASE4) $(OBJ_PHASE5))
+	rm -f $(BINDIR)/main $(BINDIR)/phase1 $(BINDIR)/phase2 $(BINDIR)/phase3 $(BINDIR)/phase4 $(BINDIR)/phase5

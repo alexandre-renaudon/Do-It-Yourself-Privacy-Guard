@@ -833,7 +833,10 @@ int main(void)
     remove(SCRIPT);
     remove(SORTIE);
 
-    printf("\nBILAN PHASE 3 : %s (%d/%d tests reussis)\n", nbEchecs == 0 ? "OK" : "ECHEC", nbTests - nbEchecs, nbTests);
+    int codeSortie = nbEchecs == 0 ? 0 : 1;
+    printf("\nBILAN_PHASE phase=3 status=%s passed=%d failed=%d total=%d exit_code=%d\n",
+           codeSortie == 0 ? "OK" : "ECHEC",
+           nbTests - nbEchecs, nbEchecs, nbTests, codeSortie);
 
-    return nbEchecs == 0 ? 0 : 1;
+    return codeSortie;
 }

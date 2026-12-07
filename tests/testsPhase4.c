@@ -259,8 +259,12 @@ int main(void)
     }
 
     puts("\n==================================================");
-    printf("BILAN GLOBAL : %d/%d tests reussis\n", nbOK, nbTests);
+    int nbEchecs = nbTests - nbOK;
+    int codeSortie = nbEchecs == 0 ? 0 : 1;
+    printf("BILAN_PHASE phase=4 status=%s passed=%d failed=%d total=%d exit_code=%d\n",
+           codeSortie == 0 ? "OK" : "ECHEC",
+           nbOK, nbEchecs, nbTests, codeSortie);
     puts("==================================================");
 
-    return nbOK == nbTests ? 0 : 1;
+    return codeSortie;
 }

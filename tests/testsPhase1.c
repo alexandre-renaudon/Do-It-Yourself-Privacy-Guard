@@ -449,8 +449,9 @@ int main(void)
     free(keyPair);
     closeFile(logfp);
 
-    printf("\nBILAN GLOBAL PHASE 1 : %s (%d/%d tests reussis, %d echec(s))\n",
-           nbEchecs == 0 ? "OK" : "ECHEC",
-           nbTestsTotal - nbEchecs, nbTestsTotal, nbEchecs);
-    return nbEchecs == 0 ? 0 : 1;
+    int codeSortie = nbEchecs == 0 ? 0 : 1;
+    printf("\nBILAN_PHASE phase=1 status=%s passed=%d failed=%d total=%d exit_code=%d\n",
+           codeSortie == 0 ? "OK" : "ECHEC",
+           nbTestsTotal - nbEchecs, nbEchecs, nbTestsTotal, codeSortie);
+    return codeSortie;
 }

@@ -1159,7 +1159,11 @@ int main(void)
     int nbConsultation = testerFonctionsConsultation();
     int nbBoucle = testerBouclePhase5();
 
-    printf("\nBILAN PHASE 5 : %d/%d tests reussis\n", nbOK, nbTests);
+    int nbEchecs = nbTests - nbOK;
+    int codeSortie = nbEchecs == 0 ? 0 : 1;
+    printf("\nBILAN_PHASE phase=5 status=%s passed=%d failed=%d total=%d exit_code=%d\n",
+           codeSortie == 0 ? "OK" : "ECHEC",
+           nbOK, nbEchecs, nbTests, codeSortie);
     printf("  Blockchain : %d tests reussis\n", nbBlockchain);
     printf("  File : %d tests reussis\n", nbFile);
     printf("  Hashs et integrite : %d tests reussis\n", nbHashes);
@@ -1169,5 +1173,5 @@ int main(void)
     printf("  Traitement economique : %d tests reussis\n", nbEconomique);
     printf("  Fonctions de consultation : %d tests reussis\n", nbConsultation);
     printf("  Boucle Phase 5 : %d tests reussis\n", nbBoucle);
-    return nbOK == nbTests ? 0 : 1;
+    return codeSortie;
 }

@@ -4,9 +4,9 @@
 
 **Noms:** GAUTHIER - OUMAR BERDIJI - RENAUDON
 
-## Utilisation du projet
+## Guide de démarrage rapide
 
-Toutes les commandes sont à lancer depuis la racine du dépôt. Le Makefile crée les dossiers `obj`, `bin`, `fichiers` et `logs` lorsqu'ils sont nécessaires.
+Toutes les commandes sont à lancer depuis la racine du dépôt. Le Makefile crée les dossiers nécessaires lorsqu'ils sont absents.
 
 | Objectif | Commande | Résultat |
 |---|---|---|
@@ -18,6 +18,8 @@ Toutes les commandes sont à lancer depuis la racine du dépôt. Le Makefile cr�
 `make all` et `make phaseX` **compilent sans exécuter les tests**. Le programme principal et tous les exécutables sont placés dans `bin/`. Après `make all`, lancer `./bin/main`, puis sélectionner « Tests des phases » pour exécuter une suite ou toutes les suites dans l'ordre.
 
 Par défaut, les tests s'exécutent dans le terminal courant. Il est également possible de demander un nouveau terminal par phase ; cette option utilise `x-terminal-emulator` et nécessite un environnement de bureau Linux où un terminal graphique peut être ouvert. Les suites sont lancées l'une après l'autre, et le menu principal attend que chaque test soit terminé.
+
+Chaque suite se termine par une ligne normalisée, par exemple `BILAN_PHASE phase=3 status=OK passed=82 failed=0 total=82 exit_code=0`. Cette ligne ASCII fournit les mêmes champs pour les cinq phases et peut être extraite par un script.
 
 Les tests peuvent aussi être lancés directement depuis un terminal :
 
@@ -44,6 +46,12 @@ Le menu propose l'interpréteur des phases 3–4, le registre de certification d
 Depuis ce menu, choisir `1` pour l'interpréteur, `2` pour le registre de la phase 5, `3` pour les tests, ou `0` pour quitter l'application. La commande `quit` quitte l'interpréteur et ramène également au menu principal.
 
 Les phases 1 et 2 n'ont pas de programme interactif autonome : `bin/phase1` et `bin/phase2` sont leurs bancs de tests. De même, `bin/phase4` est le banc de tests de la phase 4 ; ses fonctionnalités sont accessibles depuis l'interpréteur des phases 3–4.
+
+### Repères rapides dans les menus
+
+- **Interpréteur des phases 3–4 :** menu principal → `1`; saisir `quit` pour revenir au menu principal.
+- **Registre Phase 5 :** menu principal → `2`; choisir `0` dans le menu du registre pour revenir au menu principal. Son sous-menu de consultation s'ouvre par `4`; choisir `0` pour revenir au menu du registre.
+- **Tests :** menu principal → `3`; choisir une phase (`1` à `5`) ou toutes les suites (`6`), puis le mode d'exécution. Choisir `0` dans le sous-menu pour revenir au menu principal.
 
 ### Phase 5 : registre de certification
 
@@ -88,13 +96,19 @@ make DEBUG=yes phase3
 
 Puis lancer `./bin/phase3` pour exécuter les tests. Les options de compilation ne déclenchent pas à elles seules la recompilation des fichiers objets déjà présents ; il faut donc nettoyer avant de changer de mode.
 
-La cible `clean` supprime les fichiers objets et les fichiers présents dans `bin`, `fichiers` et `logs`, puis tente de supprimer ces dossiers. **Les fichiers personnels placés dans `fichiers` ou `logs` seront donc supprimés.** Pour nettoyer :
+La cible `clean` supprime uniquement les objets compilés connus du Makefile et les exécutables de projet `bin/main` et `bin/phase1` à `bin/phase5`. Elle ne supprime aucun fichier ni dossier de `fichiers/` ou `logs/`, et préserve aussi les autres fichiers présents dans `obj/` ou `bin/`. Les sorties de tests présentes dans `fichiers/` et les journaux dans `logs/` restent donc sur disque après le nettoyage.
 
 ```sh
 make clean
 ```
 
 GMP doit être installé pour compiler le projet complet et ses suites de tests : plusieurs phases partagent des objets qui utilisent cette bibliothèque.
+
+---
+
+## Documentation détaillée et comptes rendus historiques
+
+Les sections suivantes conservent les descriptions et bilans historiques des phases. Pour compiler et lancer le projet au quotidien, suivre le guide de démarrage rapide ci-dessus.
 
 ## Phase 1 - Bilan des tests et valeurs de MAX_PRIME
 
