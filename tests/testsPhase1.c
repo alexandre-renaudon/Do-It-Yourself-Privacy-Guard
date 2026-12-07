@@ -10,6 +10,8 @@
 
 FILE* logfp;
 
+#define MAX_PRIME_PHASE1 10000
+
 static int fichiersIdentiques(const char *fichier1, const char *fichier2)
 {
     FILE *f1 = fopen(fichier1, "rb");
@@ -174,7 +176,7 @@ static int testPhase10(keyPair_t *keyPair)
 
     printf("\n========== TEST PHASE 1.0 ==========\n");
 
-    genKeysRabin(&(keyPair->pubKey), &(keyPair->privKey), MAX_PRIME);
+    genKeysRabin(&(keyPair->pubKey), &(keyPair->privKey), MAX_PRIME_PHASE1);
 
     /* ----- Affichage des clés ----- */
     printf("\n--- Affichage des clés ---\n");
@@ -214,7 +216,7 @@ static int testPhase10(keyPair_t *keyPair)
     {
         rsaKey_t pubTest;
         rsaKey_t priTest;
-        genKeysRabin(&pubTest, &priTest, MAX_PRIME);
+        genKeysRabin(&pubTest, &priTest, MAX_PRIME_PHASE1);
 
         for (int valeur = 0; valeur <= 255; valeur++)
         {

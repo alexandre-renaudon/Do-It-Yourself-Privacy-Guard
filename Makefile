@@ -49,32 +49,36 @@ OBJ_PHASE5 = $(OBJDIR)/testsPhase5.o $(OBJDIR)/phase5.o $(OBJDIR)/sha256.o
 
 #Make commands
 
-all : $(BINDIR)/main $(FILEDIR) $(LOGDIR)
+all : $(BINDIR)/main $(BINDIR)/phase1 $(BINDIR)/phase2 $(BINDIR)/phase3 $(BINDIR)/phase4 $(BINDIR)/phase5 $(FILEDIR) $(LOGDIR)
 
-$(BINDIR)/main : $(OBJ_APP) | $(BINDIR)
+$(BINDIR)/main : $(OBJ_APP) | $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $@ $(OBJ_APP) -lgmp
 
-phase1 : $(OBJ_PHASE1) $(BINDIR) $(FILEDIR) $(LOGDIR)
+$(BINDIR)/phase1 : $(OBJ_PHASE1) | $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $(BINDIR)/phase1 $(OBJ_PHASE1) -lgmp
 	
-phase2 : $(OBJ_PHASE2) $(BINDIR) $(FILEDIR) $(LOGDIR)
+$(BINDIR)/phase2 : $(OBJ_PHASE2) | $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $(BINDIR)/phase2 $(OBJ_PHASE2) -lgmp
 
-$(BINDIR)/testsPhase3 : $(OBJ_TEST_PHASE3) | $(BINDIR)
+$(BINDIR)/phase3 : $(OBJ_TEST_PHASE3) | $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $@ $(OBJ_TEST_PHASE3) -lgmp
 
-phase3-test : $(BINDIR)/main $(BINDIR)/testsPhase3 | $(FILEDIR) $(LOGDIR)
-	./$(BINDIR)/testsPhase3
-	
-phase4 : $(OBJ_PHASE4) | $(BINDIR) $(FILEDIR) $(LOGDIR)
+$(BINDIR)/phase4 : $(OBJ_PHASE4) | $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $(BINDIR)/phase4 $(OBJ_PHASE4) -lgmp
 
-phase5 : $(OBJ_PHASE5) | $(BINDIR) $(FILEDIR) $(LOGDIR)
+$(BINDIR)/phase5 : $(OBJ_PHASE5) | $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $(BINDIR)/phase5 $(OBJ_PHASE5) -lgmp
 
-phase5-test : phase5
-	./$(BINDIR)/phase5
-	
+phase1 : $(BINDIR)/phase1
+
+phase2 : $(BINDIR)/phase2
+
+phase3 : $(BINDIR)/main $(BINDIR)/phase3
+
+phase4 : $(BINDIR)/phase4
+
+phase5 : $(BINDIR)/phase5
+
 #lgmp = link to libgmp
 
 #Compilation
@@ -111,7 +115,7 @@ $(OBJDIR) $(BINDIR) $(FILEDIR) $(LOGDIR) :
 	
 #Nettoyage
 
-.PHONY: all phase1 phase2 phase3-test phase4 phase5 phase5-test clean
+.PHONY: all phase1 phase2 phase3 phase4 phase5 clean
 
 clean: 
 	rm -f $(OBJDIR)/*.o

@@ -4,65 +4,52 @@
 
 **Noms:** GAUTHIER - OUMAR BERDIJI - RENAUDON
 
-## Utilisation du Makefile
+## Utilisation du projet
 
-Toutes les commandes ci-dessous sont à lancer depuis la racine du dépôt. Le Makefile crée les dossiers `obj`, `bin`, `fichiers` et `logs` lorsqu'ils sont nécessaires.
+Toutes les commandes sont à lancer depuis la racine du dépôt. Le Makefile crée les dossiers `obj`, `bin`, `fichiers` et `logs` lorsqu'ils sont nécessaires.
 
-### Compiler et lancer les phases 1 et 2
+| Objectif | Commande | Résultat |
+|---|---|---|
+| Compiler l'application et tous les exécutables de test | `make all` | `bin/main` et les bancs de test de toutes les phases sont prêts |
+| Compiler une phase et les exécutables nécessaires à ses tests | `make phaseX` (par exemple `make phase3`) | Les exécutables concernés sont placés dans `bin/` |
+| Lancer le menu principal | `./bin/main` | Choix entre l'interpréteur, le registre Phase 5 et les tests |
+| Exécuter les tests d'une phase ou toutes les suites | Depuis le menu principal, choisir `3. Tests des phases` | Le sous-menu lance la phase choisie, toutes les phases à la suite ou revient au menu précédent |
 
-Les cibles `phase1` et `phase2` compilent chacune leur programme de tests dans `bin`. Pour lancer ces tests après compilation :
+`make all` et `make phaseX` **compilent sans exécuter les tests**. Le programme principal et tous les exécutables sont placés dans `bin/`. Après `make all`, lancer `./bin/main`, puis sélectionner « Tests des phases » pour exécuter une suite ou toutes les suites dans l'ordre.
+
+Par défaut, les tests s'exécutent dans le terminal courant. Il est également possible de demander un nouveau terminal par phase ; cette option utilise `x-terminal-emulator` et nécessite un environnement de bureau Linux où un terminal graphique peut être ouvert. Les suites sont lancées l'une après l'autre, et le menu principal attend que chaque test soit terminé.
+
+Les tests peuvent aussi être lancés directement depuis un terminal :
 
 ```sh
-make phase1
 ./bin/phase1
-
-make phase2
 ./bin/phase2
+./bin/phase3
+./bin/phase4
+./bin/phase5
 ```
 
-### Compiler et lancer la phase 3
+Chaque exécutable lance les tests de sa phase. Pour la phase 3, `bin/phase3` teste l'interpréteur ; pour utiliser l'interpréteur de manière interactive, passer par `bin/main`.
 
-La cible `phase3-test` compile l'interpréteur et son programme de tests, puis lance automatiquement les tests :
+### Application interactive
 
-```sh
-make phase3-test
-```
-
-Pour compiler uniquement le programme principal, utiliser `make` ou `make all`. L'interpréteur s'exécute ensuite avec :
+Pour compiler uniquement l'application principale, utiliser `make` ou `make all`, puis lancer :
 
 ```sh
-make
 ./bin/main
 ```
 
-Le programme principal propose un menu permettant de lancer l'interpréteur des phases 3–4 ou le registre de certification de la phase 5. Après avoir quitté l'un de ces modules, le menu principal est de nouveau affiché.
+Le menu propose l'interpréteur des phases 3–4, le registre de certification de la phase 5 et le sous-menu des tests. Après avoir quitté un module ou les tests, le menu principal réapparaît.
 
-Dans le registre de la phase 5, il est possible de soumettre une déclaration ou une révocation de clé, de miner les transactions en attente et de consulter les soldes. Le sous-menu « Consultation du registre » permet aussi d'afficher toute la blockchain ou un bloc, de rechercher le propriétaire d'une clé, de lister les clés d'un utilisateur, de vérifier une révocation et de consulter la date de création. En quittant avec des transactions en attente, le programme demande s'il faut les miner ou confirmer leur abandon.
-
-### Compiler et lancer les tests de la phase 4
-
-La cible `phase4` compile le programme de tests des fonctions de signature et de SHA-256. Pour lancer ces tests :
-
-```sh
-make phase4
-./bin/phase4
-```
-
-Les tests des commandes de phase 4 intégrées à l'interpréteur sont également exécutés avec :
-
-```sh
-make phase3-test
-```
+Les phases 1 et 2 n'ont pas de programme interactif autonome : `bin/phase1` et `bin/phase2` sont leurs bancs de tests. De même, `bin/phase4` est le banc de tests de la phase 4 ; ses fonctionnalités sont accessibles depuis l'interpréteur des phases 3–4.
 
 ### Phase 5 : registre de certification
 
+Dans le menu principal, choisir le registre de certification de la phase 5.
+
 La boucle initialise les comptes `user1` à `user5` avec 100 tokens chacun et le compte `institution` avec 1000 tokens. Une demande de déclaration ou de révocation est envoyée à l'institution, coûte 10 tokens et est mise en file. Le minage traite au plus `MAXTX` demandes par bloc et verse 2 tokens au mineur choisi parmi les utilisateurs. Les demandes acceptées portent les codes `NCK`, `RCK`, `NSK` et `RSK`; l'émetteur fournit aussi son courriel et ses clés publiques, enregistrés dans la transaction.
 
-Pour compiler et lancer la suite de tests de la phase 5 :
-
-```sh
-make phase5-test
-```
+Pour préparer uniquement la phase 5, lancer `make phase5`. Pour exécuter sa suite de tests, lancer `./bin/phase5` ou la sélectionner dans le sous-menu de `./bin/main`.
 
 **Persistance :** le choix du projet est de ne pas persister les données du registre. Les comptes et la blockchain ne sont pas sauvegardés sur disque. Ils sont réinitialisés au lancement du programme et à chaque fois que l'utilisateur choisit de nouveau le module Phase 5 depuis le menu principal après l'avoir quitté.
 
@@ -72,10 +59,10 @@ Par défaut, la compilation utilise les options d'optimisation `-O3 -DNDEBUG`. P
 
 ```sh
 make clean
-make DEBUG=yes phase3-test
+make DEBUG=yes phase3
 ```
 
-Les options de compilation ne déclenchent pas à elles seules la recompilation des fichiers objets déjà présents ; il faut donc nettoyer avant de changer de mode.
+Puis lancer `./bin/phase3` pour exécuter les tests. Les options de compilation ne déclenchent pas à elles seules la recompilation des fichiers objets déjà présents ; il faut donc nettoyer avant de changer de mode.
 
 La cible `clean` supprime les fichiers objets et les fichiers présents dans `bin`, `fichiers` et `logs`, puis tente de supprimer ces dossiers. **Les fichiers personnels placés dans `fichiers` ou `logs` seront donc supprimés.** Pour nettoyer :
 
@@ -83,7 +70,7 @@ La cible `clean` supprime les fichiers objets et les fichiers présents dans `bi
 make clean
 ```
 
-Les phases 2 et 3 sont liées avec GMP ; cette bibliothèque doit être installée pour pouvoir les compiler.
+GMP doit être installé pour compiler le projet complet et ses suites de tests : plusieurs phases partagent des objets qui utilisent cette bibliothèque.
 
 ## Phase 1 - Bilan des tests et valeurs de MAX_PRIME
 
@@ -123,7 +110,7 @@ Test de Bézout : bezoutRSA est appelée à chaque génération de clés pour ca
 
 4. VALEUR DE MAXPRIME (POINT 6 ET BILAN DU POINT 7)
 
-MAXPRIME (la constante MAX_PRIME du header, fixée à 10000) est la borne maximale utilisée pour tirer les deux nombres premiers p et q dont le produit donne le module N = p * q. Le cahier des charges demande de la modifier pour cerner le dépassement de capacité des uint64.
+La constante globale `MAX_PRIME` du header vaut actuellement `UINT32_MAX` pour les chemins de génération de clés qui utilisent GMP. La génération classique de la phase 1 (`genKeysRabin`), qui repose sur `uint64_t` pour les multiplications modulaires, doit rester sous une borne beaucoup plus faible. Les tests fonctionnels de cette phase utilisent donc leur propre borne `MAX_PRIME_PHASE1`, fixée à 10000. Le cahier des charges demande aussi de faire varier cette borne pour cerner le dépassement de capacité.
 
 Pour cela, la fonction testMAXPRIME génère 100 paires de clés pour chacune des valeurs 60000, 65000, 70000, 80000, 100000 et 150000. À chaque essai, elle chiffre le caractère 'A' avec la clé publique, le déchiffre avec la clé privée et compte un échec si on ne retrouve pas 'A'.
 
@@ -142,7 +129,7 @@ Interprétation : il n'y a aucun échec jusqu'à 70000, puis le nombre d'échecs
 
 Cette explication est cohérente avec les mesures. Si p et q sont tirés au hasard sous une borne MAXPRIME, la proportion de paires dont le produit dépasse 2^32 est d'environ 1 % pour 70000, 6 % pour 80000, 21 % pour 100000 et 49 % pour 150000, ce qui correspond bien aux 0, 5, 22 et 48 échecs observés. Le zéro obtenu à 70000 n'est donc pas une garantie : avec seulement 100 essais, on peut ne pas voir un taux d'erreur d'environ 1 %.
 
-Conclusion : la valeur maximale de MAXPRIME qui garantit l'absence de dépassement est 65535. Au-delà, des échecs apparaissent (observés à partir de 80000). La valeur de 10000 fixée dans le header reste largement dans la zone sûre, avec un module N d'au plus 10^8 : c'est elle qu'utilisent les autres tests de la phase 1.
+Conclusion : une borne de 65535 garantit que le module reste inférieur à 2^32 si les nombres premiers générés restent strictement inférieurs à cette borne. Au-delà, des échecs apparaissent (observés à partir de 80000). Les tests fonctionnels utilisent la borne conservatrice de 10000, largement dans la zone sûre, avec un module N d'environ 10^8 au plus. Cette limite est propre aux opérations classiques de la phase 1 ; les chemins utilisant GMP peuvent utiliser la constante globale `MAX_PRIME`.
 
 
 5. EXHAUSTIVITÉ DES TESTS (POINT 7)
@@ -197,10 +184,11 @@ Lors de la dernière exécution, les 35 résultats affichés étaient `[OK]`. Le
 
 ### Compilation et exécution des tests
 
-La cible suivante compile l'interpréteur et le programme de tests, puis lance automatiquement les tests :
+La cible `make phase3` compile l'application principale et l'exécutable `bin/phase3` qui contient les tests de cette phase. Pour lancer les tests :
 
 ```sh
-make phase3-test
+make phase3
+./bin/phase3
 ```
 
 Le résultat est affiché sous la forme d'un bilan global `[OK]` ou `[ECHEC]`.
@@ -228,15 +216,16 @@ La commande `save` protège désormais le fichier par les droits système POSIX 
 
 ### Compilation et exécution des tests
 
-Depuis la racine du dépôt :
+Depuis la racine du dépôt, compiler puis lancer les tests unitaires :
 
 ```sh
 make phase4
 ./bin/phase4
-make phase3-test
 ```
 
-Le programme `bin/phase4` teste les fonctions de calcul, de signature et de vérification. La cible `phase3-test` teste leur utilisation depuis l'interpréteur.
+Le programme `bin/phase4` teste les fonctions de calcul, de signature et de vérification.
+
+Les tests de l'intégration de phase 4 à l'interpréteur sont dans la suite `bin/phase3`. L'interpréteur interactif se lance depuis `bin/main`.
 
 ### Fonctionnalités et commandes
 
