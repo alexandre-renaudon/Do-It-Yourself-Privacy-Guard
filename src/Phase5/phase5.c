@@ -2,6 +2,8 @@
 
 #include <limits.h>
 
+/// 1. Comptes utilisateurs et operations sur les tokens
+
 static int trouverIndexCompte(const AccountRegistry *registry, const char *nom)
 {
     if (registry == NULL || nom == NULL || registry->count != MAX_USERS + 1 ||
@@ -189,6 +191,8 @@ int reglerTransactionTokens(AccountRegistry *registry, const char *demandeur,
 
     return 1;
 }
+
+/// 2. Hachage des donnees et construction du bloc genesis
 
 /**
  * @brief Calcule le SHA-256 d'un segment et l'écrit en hexadécimal.
@@ -392,6 +396,8 @@ static int ajouterBlocGenesis(Blockchain *blockchain)
     return 1;
 }
 
+/// 3. Initialisation de la blockchain et gestion des transactions FIFO
+
 int initialiserBlockchain(Blockchain *blockchain, int difficulty)
 {
     if (blockchain == NULL || difficulty < 0 || difficulty > SHA256_BLOCK_SIZE * 2)
@@ -573,6 +579,8 @@ void detruireFileTransactions(TransactionQueue *file)
     initialiserFileTransactions(file);
 }
 
+/// 4. Validation, soumission et traitement des transactions en attente
+
 static int transactionUtilisateurValide(AccountRegistry *registry,
                                         const Transaction *transaction)
 {
@@ -700,6 +708,833 @@ int traiterTransactionsEnAttente(Blockchain *blockchain, TransactionQueue *file,
 
     return 1;
 }
+
+/// 5. Hash des transactions, arbre de Merkle et minage
+
+static int calculerTxid(const Transaction *transaction, BYTE txid[HASHLENGTH])
+{
+    if (transaction == NULL || txid == NULL)
+        return 0;
+
+    const char *expediteur = (const char *)transaction->adSender;
+    const char *destinataire = (const char *)transaction->adReceiver;
+    const char *type = (transaction->typeTx != NULL) ? transaction->typeTx : "";
+    const char *cle = (transaction->Key != NULL) ? transaction->Key : "";
+    const char *signature = (transaction->Signature != NULL) ? transaction->Signature : "";
+    const char *courrielEmetteur = (transaction->issuerEmail != NULL) ? transaction->issuerEmail : "";
+    const char *clesPubliquesEmetteur =
+        (transaction->issuerPublicKeys != NULL) ? transaction->issuerPublicKeys : "";
+
+    size_t lExpediteur = longueurBornee(expediteur, HASHLENGTH - 1);
+    size_t lDestinataire = longueurBornee(destinataire, HASHLENGTH - 1);
+    size_t lType = strlen(type);
+    size_t lCle = strlen(cle);
+    size_t lSignature = strlen(signature);
+    size_t lCourrielEmetteur = strlen(courrielEmetteur);
+    size_t lClesPubliquesEmetteur = strlen(clesPubliquesEmetteur);
+    size_t lCommentaire = longueurBornee(transaction->comment, MAX_STRING - 1);
+
+    int identitePresente = transaction->issuerEmail != NULL ||
+                           transaction->issuerPublicKeys != NULL;
+    size_t capacite = lExpediteur + lDestinataire + lType + lCle + lSignature +
+                      (identitePresente ? lCourrielEmetteur + lClesPubliquesEmetteur + 64 : 0) +
+                      lCommentaire + 256;
+    char *contenu = malloc(capacite);
+    size_t position = 0;
+    BYTE premierHash[SHA256_BLOCK_SIZE];
+    BYTE secondHash[SHA256_BLOCK_SIZE];
+
+    if (contenu == NULL)
+        return 0;
+
+    if (!ajouterChampNombre(contenu, capacite, &position, (long long)transaction->timestamp) ||
+        !ajouterChampTexte(contenu, capacite, &position, expediteur, lExpediteur) ||
+        !ajouterChampTexte(contenu, capacite, &position, destinataire, lDestinataire) ||
+        !ajouterChampNombre(contenu, capacite, &position, (long long)transaction->txAmount) ||
+        !ajouterChampTexte(contenu, capacite, &position, type, lType) ||
+        !ajouterChampTexte(contenu, capacite, &position, cle, lCle) ||
+        !ajouterChampTexte(contenu, capacite, &position, signature, lSignature) ||
+        (identitePresente &&
+         (!ajouterChampTexte(contenu, capacite, &position, courrielEmetteur, lCourrielEmetteur) ||
+          !ajouterChampTexte(contenu, capacite, &position, clesPubliquesEmetteur, lClesPubliquesEmetteur))) ||
+        !ajouterChampTexte(contenu, capacite, &position, transaction->comment, lCommentaire))
+    {
+        free(contenu);
+        return 0;
+    }
+
+    SHA256_CTX contexte;
+    sha256_init(&contexte);
+    sha256_update(&contexte, (const BYTE *)contenu, position);
+    sha256_final(&contexte, premierHash);
+    free(contenu);
+
+    sha256_init(&contexte);
+    sha256_update(&contexte, premierHash, sizeof(premierHash));
+    sha256_final(&contexte, secondHash);
+    static const char caracteresHex[] = "0123456789abcdef";
+    for (size_t i = 0; i < SHA256_BLOCK_SIZE; i++)
+    {
+        txid[2 * i] = (BYTE)caracteresHex[secondHash[i] >> 4];
+        txid[2 * i + 1] = (BYTE)caracteresHex[secondHash[i] & 0x0f];
+    }
+    txid[HASHLENGTH - 1] = '\0';
+
+    return 1;
+}
+
+int calculerHashTransaction(Transaction *transaction)
+{
+    if (transaction == NULL)
+        return 0;
+
+    return calculerTxid(transaction, transaction->txid);
+}
+
+int calculerRacineMerkle(const Slist *transactions, int nbTx, BYTE racine[HASHLENGTH])
+{
+    if (racine == NULL || nbTx < 0)
+        return 0;
+
+    if (nbTx == 0)
+    {
+        if (transactions != NULL)
+            return 0;
+
+        calculerHash((const BYTE *)"", 0, racine);
+        return 1;
+    }
+
+    BYTE (*niveau)[HASHLENGTH] = malloc(((size_t)nbTx + 1) * sizeof(*niveau));
+    if (niveau == NULL)
+        return 0;
+
+    int nbNoeuds = 0;
+    const Slist *noeud = transactions;
+
+    while (noeud != NULL && nbNoeuds < nbTx)
+    {
+        if (noeud->info == NULL || !calculerTxid(noeud->info, niveau[nbNoeuds]))
+        {
+            free(niveau);
+            return 0;
+        }
+
+        nbNoeuds++;
+        noeud = noeud->next;
+    }
+
+    if (nbNoeuds != nbTx || noeud != NULL)
+    {
+        free(niveau);
+        return 0;
+    }
+
+    int taille = nbTx;
+    while (taille > 1)
+    {
+        if (taille % 2 != 0)
+        {
+            memcpy(niveau[taille], niveau[taille - 1], HASHLENGTH);
+            taille++;
+        }
+
+        int suivant = 0;
+        for (int i = 0; i < taille; i += 2)
+        {
+            BYTE paire[2 * (HASHLENGTH - 1)];
+
+            memcpy(paire, niveau[i], HASHLENGTH - 1);
+            memcpy(paire + (HASHLENGTH - 1), niveau[i + 1], HASHLENGTH - 1);
+            calculerHash(paire, sizeof(paire), niveau[suivant++]);
+        }
+
+        taille = suivant;
+    }
+
+    memcpy(racine, niveau[0], HASHLENGTH);
+    free(niveau);
+    return 1;
+}
+
+static int hashRespecteDifficulte(const BYTE hash[HASHLENGTH], int difficulte)
+{
+    if (difficulte < 0 || difficulte > SHA256_BLOCK_SIZE * 2)
+        return 0;
+
+    for (int i = 0; i < difficulte; i++)
+    {
+        if (hash[i] != '0')
+            return 0;
+    }
+
+    return 1;
+}
+
+int minerBloc(Block *bloc, int difficulte)
+{
+    BYTE hash[HASHLENGTH];
+
+    if (bloc == NULL || difficulte < 0 || difficulte > SHA256_BLOCK_SIZE * 2)
+        return 0;
+
+    bloc->nonce = 0;
+
+    while (1)
+    {
+        if (!calculerHashBloc(bloc, hash))
+            return 0;
+
+        if (hashRespecteDifficulte(hash, difficulte))
+            break;
+
+        if (bloc->nonce == LONG_MAX)
+            return 0;
+
+        bloc->nonce++;
+    }
+
+    memcpy(bloc->blockHash, hash, HASHLENGTH);
+    return 1;
+}
+
+int creerEtAjouterBloc(Blockchain *blockchain, TransactionQueue *file, const char *nomMineur)
+{
+    if (blockchain == NULL || file == NULL || nomMineur == NULL ||
+        blockchain->blocklist == NULL || file->front == NULL || file->size == 0)
+        return 0;
+
+    Slist *dernierNoeud = blockchain->blocklist;
+    while (dernierNoeud->next != NULL)
+        dernierNoeud = dernierNoeud->next;
+
+    const Block *dernier = dernierNoeud->info;
+    if (dernier == NULL)
+        return 0;
+
+    size_t nombre = (file->size < (size_t)MAXTX) ? file->size : (size_t)MAXTX;
+    Slist *debut = file->front;
+    Slist *fin = debut;
+
+    for (size_t i = 1; i < nombre; i++)
+    {
+        fin = fin->next;
+        if (fin == NULL)
+            return 0;
+    }
+
+    Block *bloc = calloc(1, sizeof(*bloc));
+    Slist *noeudBloc = malloc(sizeof(*noeudBloc));
+    time_t maintenant = time(NULL);
+
+    if (bloc == NULL || noeudBloc == NULL || maintenant == (time_t)-1)
+    {
+        free(bloc);
+        free(noeudBloc);
+        return 0;
+    }
+
+    Slist *reste = fin->next;
+    fin->next = NULL;
+    file->front = reste;
+    if (reste == NULL)
+        file->rear = NULL;
+    file->size -= nombre;
+
+    int succes = 1;
+    for (Slist *noeud = debut; noeud != NULL; noeud = noeud->next)
+    {
+        if (noeud->info == NULL || !calculerHashTransaction(noeud->info))
+        {
+            succes = 0;
+            break;
+        }
+    }
+
+    if (succes)
+    {
+        bloc->index = dernier->index + 1;
+        bloc->timestamp = maintenant;
+        memcpy(bloc->previousHash, dernier->blockHash, HASHLENGTH);
+        bloc->nbTx = (int)nombre;
+        bloc->transactions = debut;
+        snprintf(bloc->minerName, sizeof(bloc->minerName), "%s", nomMineur);
+        snprintf(bloc->comment, sizeof(bloc->comment), "%s", "Bloc mine");
+        bloc->nonce = 0;
+
+        succes = calculerRacineMerkle(debut, bloc->nbTx, bloc->merkleTree) &&
+                 minerBloc(bloc, blockchain->difficulty);
+    }
+
+    if (!succes)
+    {
+        fin->next = file->front;
+        file->front = debut;
+        if (file->rear == NULL)
+            file->rear = fin;
+        file->size += nombre;
+
+        free(bloc);
+        free(noeudBloc);
+        return 0;
+    }
+
+    noeudBloc->info = bloc;
+    noeudBloc->next = NULL;
+    dernierNoeud->next = noeudBloc;
+    blockchain->nbBlocks++;
+    return 1;
+}
+
+/// 6. Verification des blocs et integrite de la blockchain
+
+static int verifierBloc(const Block *bloc, const Block *precedent, int position, int difficulte)
+{
+    BYTE hash[HASHLENGTH];
+    BYTE racine[HASHLENGTH];
+    int nombre = 0;
+
+    if (bloc->index != position)
+    {
+        fprintf(stderr, "Bloc %d invalide : index %d au lieu de %d.\n", position, bloc->index, position);
+        return 0;
+    }
+
+    for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
+    {
+        const Transaction *transaction = noeud->info;
+
+        if (transaction == NULL || !calculerTxid(transaction, hash) ||
+            memcmp(hash, transaction->txid, HASHLENGTH - 1) != 0)
+        {
+            fprintf(stderr, "Bloc %d invalide : le txid de la transaction %d ne correspond pas a son contenu.\n",
+                    position, nombre);
+            return 0;
+        }
+
+        nombre++;
+        if (nombre > MAXTX)
+            break;
+    }
+
+    if (bloc->nbTx < 0 || bloc->nbTx > MAXTX || nombre != bloc->nbTx)
+    {
+        fprintf(stderr, "Bloc %d invalide : le nombre de transactions ne correspond pas a la liste.\n", position);
+        return 0;
+    }
+
+    if (!calculerRacineMerkle(bloc->transactions, bloc->nbTx, racine) ||
+        memcmp(racine, bloc->merkleTree, HASHLENGTH - 1) != 0)
+    {
+        fprintf(stderr, "Bloc %d invalide : la racine de Merkle ne correspond pas aux transactions.\n", position);
+        return 0;
+    }
+
+    if (!calculerHashBloc(bloc, hash) || memcmp(hash, bloc->blockHash, HASHLENGTH - 1) != 0)
+    {
+        fprintf(stderr, "Bloc %d invalide : le hash du bloc ne correspond pas a son contenu.\n", position);
+        return 0;
+    }
+
+    if (position == 0)
+    {
+        if (strlen((const char *)bloc->previousHash) != HASHLENGTH - 1 ||
+            strspn((const char *)bloc->previousHash, "0") != HASHLENGTH - 1 ||
+            bloc->nbTx != 0 || bloc->transactions != NULL || bloc->nonce != 0)
+        {
+            fprintf(stderr, "Genesis invalide : hash precedent nul, aucune transaction et nonce a zero attendus.\n");
+            return 0;
+        }
+
+        return 1;
+    }
+
+    if (memcmp(bloc->previousHash, precedent->blockHash, HASHLENGTH - 1) != 0)
+    {
+        fprintf(stderr, "Bloc %d invalide : le chainage avec le bloc %d est rompu.\n", position, position - 1);
+        return 0;
+    }
+
+    if (!hashRespecteDifficulte(bloc->blockHash, difficulte))
+    {
+        fprintf(stderr, "Bloc %d invalide : le hash ne respecte pas la difficulte (%d zeros).\n", position, difficulte);
+        return 0;
+    }
+
+    return 1;
+}
+
+int verifierIntegriteBlockchain(const Blockchain *blockchain)
+{
+    if (blockchain == NULL ||
+        blockchain->difficulty < 0 ||
+        blockchain->difficulty > SHA256_BLOCK_SIZE * 2 ||
+        blockchain->blocklist == NULL ||
+        blockchain->nbBlocks <= 0)
+    {
+        fprintf(stderr, "Blockchain invalide : difficulte ou genesis invalide.\n");
+        return 0;
+    }
+
+    const Block *precedent = NULL;
+    int position = 0;
+
+    for (const Slist *noeud = blockchain->blocklist; noeud != NULL; noeud = noeud->next)
+    {
+        const Block *bloc = noeud->info;
+
+        if (bloc == NULL)
+        {
+            fprintf(stderr, "Blockchain invalide : le bloc %d est vide.\n", position);
+            return 0;
+        }
+
+        if (!verifierBloc(bloc, precedent, position, blockchain->difficulty))
+            return 0;
+
+        precedent = bloc;
+        position++;
+    }
+
+    if (position != blockchain->nbBlocks)
+    {
+        fprintf(stderr, "Blockchain invalide : %d bloc(s) lies mais nbBlocks vaut %d.\n",
+                position, blockchain->nbBlocks);
+        return 0;
+    }
+
+    return 1;
+}
+
+/// 7. Rejeu et validation des evenements de cles
+
+typedef struct
+{
+    int existe;
+    int revoquee;
+    int blocDeclaration;
+    time_t dateCreation;
+    char proprietaire[HASHLENGTH];
+} EtatCle;
+
+static int codeEvenementCle(const char *typeTx)
+{
+    if (typeTx == NULL)
+        return 0;
+    if (strcmp(typeTx, "NCK") == 0)
+        return 1;
+    if (strcmp(typeTx, "RCK") == 0)
+        return 2;
+    if (strcmp(typeTx, "NSK") == 0)
+        return 3;
+    if (strcmp(typeTx, "RSK") == 0)
+        return 4;
+    return 0;
+}
+
+static int evenementEstDeclarationCle(int code)
+{
+    return code == 1 || code == 3;
+}
+
+static int evenementEstRevocationCle(int code)
+{
+    return code == 2 || code == 4;
+}
+
+static int familleEvenementCle(int code)
+{
+    return (code == 1 || code == 2) ? 0 : 1;
+}
+
+static int familleTypeCreation(const char *typeCreation)
+{
+    if (typeCreation == NULL)
+        return -1;
+    if (strcmp(typeCreation, "NCK") == 0)
+        return 0;
+    if (strcmp(typeCreation, "NSK") == 0)
+        return 1;
+    return -1;
+}
+
+static int evenementCleValide(const EtatCle *etat, int code, const char *expediteur)
+{
+    int memeProprietaire = etat->existe &&
+                           strncmp(etat->proprietaire, expediteur, HASHLENGTH - 1) == 0;
+
+    if (evenementEstDeclarationCle(code))
+        return !etat->existe || memeProprietaire;
+    if (evenementEstRevocationCle(code))
+        return memeProprietaire && !etat->revoquee;
+    return 0;
+}
+
+static void appliquerEvenementCle(EtatCle *etat, int code, const char *expediteur,
+                                  int numeroBloc, time_t dateCreation)
+{
+    if (evenementEstDeclarationCle(code))
+    {
+        etat->existe = 1;
+        etat->revoquee = 0;
+        etat->blocDeclaration = numeroBloc;
+        etat->dateCreation = dateCreation;
+        snprintf(etat->proprietaire, sizeof(etat->proprietaire), "%.*s", HASHLENGTH - 1, expediteur);
+    }
+    else
+    {
+        etat->revoquee = 1;
+    }
+}
+
+static void rejouerEvenementsCle(const Blockchain *blockchain, const char *cle, int famille, EtatCle *etat)
+{
+    memset(etat, 0, sizeof(*etat));
+    etat->blocDeclaration = -1;
+
+    if (blockchain == NULL)
+        return;
+
+    for (const Slist *noeudBloc = blockchain->blocklist; noeudBloc != NULL; noeudBloc = noeudBloc->next)
+    {
+        const Block *bloc = noeudBloc->info;
+
+        if (bloc == NULL)
+            continue;
+
+        for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
+        {
+            const Transaction *transaction = noeud->info;
+            int code = (transaction != NULL) ? codeEvenementCle(transaction->typeTx) : 0;
+
+            if (code == 0 || familleEvenementCle(code) != famille ||
+                transaction->Key == NULL || strcmp(transaction->Key, cle) != 0)
+                continue;
+
+            if (evenementCleValide(etat, code, (const char *)transaction->adSender))
+                appliquerEvenementCle(etat, code, (const char *)transaction->adSender,
+                                      bloc->index, transaction->timestamp);
+        }
+    }
+}
+
+static const Transaction *premiereDeclarationCle(const Blockchain *blockchain, const char *cle, int famille)
+{
+    for (const Slist *noeudBloc = blockchain->blocklist; noeudBloc != NULL; noeudBloc = noeudBloc->next)
+    {
+        const Block *bloc = noeudBloc->info;
+
+        if (bloc == NULL)
+            continue;
+
+        for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
+        {
+            const Transaction *transaction = noeud->info;
+            int code = (transaction != NULL) ? codeEvenementCle(transaction->typeTx) : 0;
+
+            if (evenementEstDeclarationCle(code) && familleEvenementCle(code) == famille &&
+                transaction->Key != NULL && strcmp(transaction->Key, cle) == 0)
+                return transaction;
+        }
+    }
+
+    return NULL;
+}
+
+/// 8. Affichage du registre et consultations des cles
+
+static const char *libelleEvenementCle(int code)
+{
+    switch (code)
+    {
+    case 1:
+        return "diffusion d'une clef de chiffrement";
+    case 2:
+        return "revocation d'une clef de chiffrement";
+    case 3:
+        return "creation d'une clef de verification de signature";
+    case 4:
+        return "revocation d'une clef de verification de signature";
+    default:
+        return "evenement inconnu";
+    }
+}
+
+static void ecrireDateBlockchain(FILE *sortie, time_t date)
+{
+    char tampon[32];
+    struct tm *temps = gmtime(&date);
+
+    if (temps != NULL && strftime(tampon, sizeof(tampon), "%Y-%m-%d %H:%M:%S", temps) > 0)
+        fprintf(sortie, "%s UTC", tampon);
+    else
+        fprintf(sortie, "%lld", (long long)date);
+}
+
+int afficherIdentiteEmetteur(const Transaction *transaction, FILE *sortie)
+{
+    if (transaction == NULL || sortie == NULL ||
+        transaction->issuerEmail == NULL || transaction->issuerEmail[0] == '\0' ||
+        transaction->issuerPublicKeys == NULL || transaction->issuerPublicKeys[0] == '\0')
+        return 0;
+
+    if (fprintf(sortie, "    Courriel emetteur       : %s\n"
+                        "    Cles publiques emetteur : %s\n",
+                transaction->issuerEmail, transaction->issuerPublicKeys) < 0)
+        return 0;
+
+    return 1;
+}
+
+static void ecrireTransactionBlockchain(FILE *sortie, const Transaction *transaction, int position)
+{
+    int code = codeEvenementCle(transaction->typeTx);
+
+    fprintf(sortie, "  Transaction %d\n", position);
+    fprintf(sortie, "    txid        : %.*s\n", HASHLENGTH - 1, (const char *)transaction->txid);
+    fprintf(sortie, "    Date        : ");
+    ecrireDateBlockchain(sortie, transaction->timestamp);
+    fprintf(sortie, "\n");
+    fprintf(sortie, "    De          : %.*s\n", HASHLENGTH - 1, (const char *)transaction->adSender);
+    fprintf(sortie, "    Vers        : %.*s\n", HASHLENGTH - 1, (const char *)transaction->adReceiver);
+    fprintf(sortie, "    Montant     : %ld token(s)\n", transaction->txAmount);
+
+    if (code != 0)
+        fprintf(sortie, "    Evenement   : %s (%s)\n", transaction->typeTx, libelleEvenementCle(code));
+    else
+        fprintf(sortie, "    Evenement   : %s\n", transaction->typeTx != NULL ? transaction->typeTx : "-");
+
+    fprintf(sortie, "    Clef        : %s\n", transaction->Key != NULL ? transaction->Key : "-");
+    fprintf(sortie, "    Signature   : %s\n", transaction->Signature != NULL ? transaction->Signature : "-");
+    if (transaction->issuerEmail != NULL && transaction->issuerPublicKeys != NULL)
+        afficherIdentiteEmetteur(transaction, sortie);
+    fprintf(sortie, "    Commentaire : %.*s\n", MAX_STRING - 1, transaction->comment);
+}
+
+static void ecrireBlocBlockchain(FILE *sortie, const Block *bloc)
+{
+    int position = 1;
+
+    fprintf(sortie, "===== Bloc %d =====\n", bloc->index);
+    fprintf(sortie, "Date           : ");
+    ecrireDateBlockchain(sortie, bloc->timestamp);
+    fprintf(sortie, "\n");
+    fprintf(sortie, "Mineur         : %.*s\n", MAX_STRING - 1, bloc->minerName);
+    fprintf(sortie, "Commentaire    : %.*s\n", MAX_STRING - 1, bloc->comment);
+    fprintf(sortie, "Nonce          : %ld\n", bloc->nonce);
+    fprintf(sortie, "Hash precedent : %.*s\n", HASHLENGTH - 1, (const char *)bloc->previousHash);
+    fprintf(sortie, "Racine Merkle  : %.*s\n", HASHLENGTH - 1, (const char *)bloc->merkleTree);
+    fprintf(sortie, "Hash du bloc   : %.*s\n", HASHLENGTH - 1, (const char *)bloc->blockHash);
+    fprintf(sortie, "Transactions   : %d\n", bloc->nbTx);
+
+    for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
+    {
+        if (noeud->info != NULL)
+            ecrireTransactionBlockchain(sortie, noeud->info, position);
+        position++;
+    }
+}
+
+int afficherBlockchain(const Blockchain *blockchain, FILE *sortie)
+{
+    if (blockchain == NULL || sortie == NULL || blockchain->blocklist == NULL)
+        return 0;
+
+    fprintf(sortie, "Blockchain : %d bloc(s), difficulte %d\n\n", blockchain->nbBlocks, blockchain->difficulty);
+
+    for (const Slist *noeud = blockchain->blocklist; noeud != NULL; noeud = noeud->next)
+    {
+        if (noeud->info == NULL)
+            continue;
+
+        ecrireBlocBlockchain(sortie, noeud->info);
+        fprintf(sortie, "\n");
+    }
+
+    return 1;
+}
+
+int afficherBloc(const Blockchain *blockchain, int numero, FILE *sortie)
+{
+    if (blockchain == NULL || sortie == NULL)
+        return 0;
+
+    for (const Slist *noeud = blockchain->blocklist; noeud != NULL; noeud = noeud->next)
+    {
+        const Block *bloc = noeud->info;
+
+        if (bloc != NULL && bloc->index == numero)
+        {
+            ecrireBlocBlockchain(sortie, bloc);
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+int rechercherProprietaireCle(const Blockchain *blockchain, const char *cle,
+                              const char *typeCreation, char proprietaire[HASHLENGTH])
+{
+    EtatCle etat;
+    int famille = familleTypeCreation(typeCreation);
+
+    if (proprietaire == NULL)
+        return 0;
+
+    proprietaire[0] = '\0';
+
+    if (blockchain == NULL || cle == NULL || cle[0] == '\0' || famille < 0)
+        return 0;
+
+    rejouerEvenementsCle(blockchain, cle, famille, &etat);
+    if (!etat.existe || etat.revoquee)
+        return 0;
+
+    memcpy(proprietaire, etat.proprietaire, HASHLENGTH);
+    return 1;
+}
+
+int afficherClesUtilisateur(const Blockchain *blockchain, const char *utilisateur, FILE *sortie)
+{
+    int nbCles = 0;
+
+    if (blockchain == NULL || utilisateur == NULL || utilisateur[0] == '\0' || sortie == NULL)
+        return 0;
+
+    for (const Slist *noeudBloc = blockchain->blocklist; noeudBloc != NULL; noeudBloc = noeudBloc->next)
+    {
+        const Block *bloc = noeudBloc->info;
+
+        if (bloc == NULL)
+            continue;
+
+        for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
+        {
+            const Transaction *transaction = noeud->info;
+            int code = (transaction != NULL) ? codeEvenementCle(transaction->typeTx) : 0;
+            EtatCle etat;
+            int famille;
+
+            if (!evenementEstDeclarationCle(code) || transaction->Key == NULL || transaction->Key[0] == '\0')
+                continue;
+
+            famille = familleEvenementCle(code);
+            if (premiereDeclarationCle(blockchain, transaction->Key, famille) != transaction)
+                continue;
+
+            rejouerEvenementsCle(blockchain, transaction->Key, famille, &etat);
+            if (!etat.existe || strncmp(etat.proprietaire, utilisateur, HASHLENGTH - 1) != 0)
+                continue;
+
+            if (nbCles == 0)
+                fprintf(sortie, "Clefs de %s :\n", utilisateur);
+
+            fprintf(sortie, "  - %s | %s | %s | bloc %d | %s\n", transaction->Key,
+                    famille == 0 ? "NCK" : "NSK", famille == 0 ? "chiffrement" : "signature",
+                    etat.blocDeclaration, etat.revoquee ? "REVOQUEE" : "VALIDE");
+            nbCles++;
+        }
+    }
+
+    if (nbCles == 0)
+        fprintf(sortie, "Aucune clef declaree par %s.\n", utilisateur);
+
+    return 1;
+}
+
+int cleEstRevoquee(const Blockchain *blockchain, const char *cle, const char *typeCreation, int *revoquee)
+{
+    EtatCle etat;
+    int famille = familleTypeCreation(typeCreation);
+
+    if (revoquee == NULL)
+        return 0;
+
+    *revoquee = 0;
+
+    if (blockchain == NULL || cle == NULL || cle[0] == '\0' || famille < 0)
+        return 0;
+
+    rejouerEvenementsCle(blockchain, cle, famille, &etat);
+    if (!etat.existe)
+        return 0;
+
+    *revoquee = etat.revoquee;
+    return 1;
+}
+
+int obtenirDateCreationCle(const Blockchain *blockchain, const char *cle,
+                           const char *typeCreation, time_t *dateCreation)
+{
+    EtatCle etat;
+    int famille = familleTypeCreation(typeCreation);
+
+    if (dateCreation == NULL)
+        return 0;
+
+    *dateCreation = (time_t)0;
+    if (blockchain == NULL || cle == NULL || cle[0] == '\0' || famille < 0)
+        return 0;
+
+    rejouerEvenementsCle(blockchain, cle, famille, &etat);
+    if (!etat.existe)
+        return 0;
+
+    *dateCreation = etat.dateCreation;
+    return 1;
+}
+
+int validerEvenementCle(const Blockchain *blockchain, const TransactionQueue *file,
+                        size_t nombrePrecedentes, const Transaction *transaction)
+{
+    EtatCle etat;
+    int code;
+    int famille;
+    const Slist *noeud;
+
+    if (blockchain == NULL || file == NULL || transaction == NULL)
+        return 0;
+
+    code = codeEvenementCle(transaction->typeTx);
+    if (code == 0 || transaction->Key == NULL || transaction->Key[0] == '\0' ||
+        memchr(transaction->adSender, '\0', sizeof(transaction->adSender)) == NULL ||
+        transaction->adSender[0] == '\0' || nombrePrecedentes > file->size)
+        return 0;
+
+    famille = familleEvenementCle(code);
+    rejouerEvenementsCle(blockchain, transaction->Key, famille, &etat);
+
+    noeud = file->front;
+    for (size_t i = 0; i < nombrePrecedentes; i++)
+    {
+        if (noeud == NULL || noeud->info == NULL)
+            return 0;
+
+        const Transaction *precedente = noeud->info;
+        int codePrecedent = codeEvenementCle(precedente->typeTx);
+        if (codePrecedent != 0 &&
+            familleEvenementCle(codePrecedent) == famille &&
+            precedente->Key != NULL &&
+            strcmp(precedente->Key, transaction->Key) == 0)
+        {
+            if (memchr(precedente->adSender, '\0', sizeof(precedente->adSender)) == NULL ||
+                precedente->adSender[0] == '\0' ||
+                !evenementCleValide(&etat, codePrecedent,
+                                    (const char *)precedente->adSender))
+                return 0;
+            appliquerEvenementCle(&etat, codePrecedent,
+                                  (const char *)precedente->adSender, -1,
+                                  precedente->timestamp);
+        }
+
+        noeud = noeud->next;
+    }
+
+    return evenementCleValide(&etat, code, (const char *)transaction->adSender);
+}
+
+/// 9. Saisie et menus interactifs de la phase 5
 
 static int lireLigne(FILE *entree, FILE *erreur, char *tampon, size_t capacite)
 {
@@ -860,8 +1695,6 @@ static void afficherEtatPhase5(const AccountRegistry *registry,
         fprintf(sortie, "  %-12s %u tokens\n",
                 registry->accounts[i].user, registry->accounts[i].solde);
 }
-
-static void ecrireDateBlockchain(FILE *sortie, time_t date);
 
 static int lireTypeCle(FILE *entree, FILE *sortie, FILE *erreur, char typeCreation[4])
 {
@@ -1178,821 +2011,4 @@ int bouclePhase5(FILE *entree, FILE *sortie, FILE *erreur)
     detruireFileTransactions(&file);
     detruireBlockchain(&blockchain);
     return succes;
-}
-
-static int calculerTxid(const Transaction *transaction, BYTE txid[HASHLENGTH])
-{
-    if (transaction == NULL || txid == NULL)
-        return 0;
-
-    const char *expediteur = (const char *)transaction->adSender;
-    const char *destinataire = (const char *)transaction->adReceiver;
-    const char *type = (transaction->typeTx != NULL) ? transaction->typeTx : "";
-    const char *cle = (transaction->Key != NULL) ? transaction->Key : "";
-    const char *signature = (transaction->Signature != NULL) ? transaction->Signature : "";
-    const char *courrielEmetteur = (transaction->issuerEmail != NULL) ? transaction->issuerEmail : "";
-    const char *clesPubliquesEmetteur =
-        (transaction->issuerPublicKeys != NULL) ? transaction->issuerPublicKeys : "";
-
-    size_t lExpediteur = longueurBornee(expediteur, HASHLENGTH - 1);
-    size_t lDestinataire = longueurBornee(destinataire, HASHLENGTH - 1);
-    size_t lType = strlen(type);
-    size_t lCle = strlen(cle);
-    size_t lSignature = strlen(signature);
-    size_t lCourrielEmetteur = strlen(courrielEmetteur);
-    size_t lClesPubliquesEmetteur = strlen(clesPubliquesEmetteur);
-    size_t lCommentaire = longueurBornee(transaction->comment, MAX_STRING - 1);
-
-    int identitePresente = transaction->issuerEmail != NULL ||
-                           transaction->issuerPublicKeys != NULL;
-    size_t capacite = lExpediteur + lDestinataire + lType + lCle + lSignature +
-                      (identitePresente ? lCourrielEmetteur + lClesPubliquesEmetteur + 64 : 0) +
-                      lCommentaire + 256;
-    char *contenu = malloc(capacite);
-    size_t position = 0;
-    BYTE premierHash[SHA256_BLOCK_SIZE];
-    BYTE secondHash[SHA256_BLOCK_SIZE];
-
-    if (contenu == NULL)
-        return 0;
-
-    if (!ajouterChampNombre(contenu, capacite, &position, (long long)transaction->timestamp) ||
-        !ajouterChampTexte(contenu, capacite, &position, expediteur, lExpediteur) ||
-        !ajouterChampTexte(contenu, capacite, &position, destinataire, lDestinataire) ||
-        !ajouterChampNombre(contenu, capacite, &position, (long long)transaction->txAmount) ||
-        !ajouterChampTexte(contenu, capacite, &position, type, lType) ||
-        !ajouterChampTexte(contenu, capacite, &position, cle, lCle) ||
-        !ajouterChampTexte(contenu, capacite, &position, signature, lSignature) ||
-        (identitePresente &&
-         (!ajouterChampTexte(contenu, capacite, &position, courrielEmetteur, lCourrielEmetteur) ||
-          !ajouterChampTexte(contenu, capacite, &position, clesPubliquesEmetteur, lClesPubliquesEmetteur))) ||
-        !ajouterChampTexte(contenu, capacite, &position, transaction->comment, lCommentaire))
-    {
-        free(contenu);
-        return 0;
-    }
-
-    SHA256_CTX contexte;
-    sha256_init(&contexte);
-    sha256_update(&contexte, (const BYTE *)contenu, position);
-    sha256_final(&contexte, premierHash);
-    free(contenu);
-
-    sha256_init(&contexte);
-    sha256_update(&contexte, premierHash, sizeof(premierHash));
-    sha256_final(&contexte, secondHash);
-    static const char caracteresHex[] = "0123456789abcdef";
-    for (size_t i = 0; i < SHA256_BLOCK_SIZE; i++)
-    {
-        txid[2 * i] = (BYTE)caracteresHex[secondHash[i] >> 4];
-        txid[2 * i + 1] = (BYTE)caracteresHex[secondHash[i] & 0x0f];
-    }
-    txid[HASHLENGTH - 1] = '\0';
-
-    return 1;
-}
-
-int calculerHashTransaction(Transaction *transaction)
-{
-    if (transaction == NULL)
-        return 0;
-
-    return calculerTxid(transaction, transaction->txid);
-}
-
-int calculerRacineMerkle(const Slist *transactions, int nbTx, BYTE racine[HASHLENGTH])
-{
-    if (racine == NULL || nbTx < 0)
-        return 0;
-
-    if (nbTx == 0)
-    {
-        if (transactions != NULL)
-            return 0;
-
-        calculerHash((const BYTE *)"", 0, racine);
-        return 1;
-    }
-
-    BYTE (*niveau)[HASHLENGTH] = malloc(((size_t)nbTx + 1) * sizeof(*niveau));
-    if (niveau == NULL)
-        return 0;
-
-    int nbNoeuds = 0;
-    const Slist *noeud = transactions;
-
-    while (noeud != NULL && nbNoeuds < nbTx)
-    {
-        if (noeud->info == NULL || !calculerTxid(noeud->info, niveau[nbNoeuds]))
-        {
-            free(niveau);
-            return 0;
-        }
-
-        nbNoeuds++;
-        noeud = noeud->next;
-    }
-
-    if (nbNoeuds != nbTx || noeud != NULL)
-    {
-        free(niveau);
-        return 0;
-    }
-
-    int taille = nbTx;
-    while (taille > 1)
-    {
-        if (taille % 2 != 0)
-        {
-            memcpy(niveau[taille], niveau[taille - 1], HASHLENGTH);
-            taille++;
-        }
-
-        int suivant = 0;
-        for (int i = 0; i < taille; i += 2)
-        {
-            BYTE paire[2 * (HASHLENGTH - 1)];
-
-            memcpy(paire, niveau[i], HASHLENGTH - 1);
-            memcpy(paire + (HASHLENGTH - 1), niveau[i + 1], HASHLENGTH - 1);
-            calculerHash(paire, sizeof(paire), niveau[suivant++]);
-        }
-
-        taille = suivant;
-    }
-
-    memcpy(racine, niveau[0], HASHLENGTH);
-    free(niveau);
-    return 1;
-}
-
-static int hashRespecteDifficulte(const BYTE hash[HASHLENGTH], int difficulte)
-{
-    if (difficulte < 0 || difficulte > SHA256_BLOCK_SIZE * 2)
-        return 0;
-
-    for (int i = 0; i < difficulte; i++)
-    {
-        if (hash[i] != '0')
-            return 0;
-    }
-
-    return 1;
-}
-
-int minerBloc(Block *bloc, int difficulte)
-{
-    BYTE hash[HASHLENGTH];
-
-    if (bloc == NULL || difficulte < 0 || difficulte > SHA256_BLOCK_SIZE * 2)
-        return 0;
-
-    bloc->nonce = 0;
-
-    while (1)
-    {
-        if (!calculerHashBloc(bloc, hash))
-            return 0;
-
-        if (hashRespecteDifficulte(hash, difficulte))
-            break;
-
-        if (bloc->nonce == LONG_MAX)
-            return 0;
-
-        bloc->nonce++;
-    }
-
-    memcpy(bloc->blockHash, hash, HASHLENGTH);
-    return 1;
-}
-
-int creerEtAjouterBloc(Blockchain *blockchain, TransactionQueue *file, const char *nomMineur)
-{
-    if (blockchain == NULL || file == NULL || nomMineur == NULL ||
-        blockchain->blocklist == NULL || file->front == NULL || file->size == 0)
-        return 0;
-
-    Slist *dernierNoeud = blockchain->blocklist;
-    while (dernierNoeud->next != NULL)
-        dernierNoeud = dernierNoeud->next;
-
-    const Block *dernier = dernierNoeud->info;
-    if (dernier == NULL)
-        return 0;
-
-    size_t nombre = (file->size < (size_t)MAXTX) ? file->size : (size_t)MAXTX;
-    Slist *debut = file->front;
-    Slist *fin = debut;
-
-    for (size_t i = 1; i < nombre; i++)
-    {
-        fin = fin->next;
-        if (fin == NULL)
-            return 0;
-    }
-
-    Block *bloc = calloc(1, sizeof(*bloc));
-    Slist *noeudBloc = malloc(sizeof(*noeudBloc));
-    time_t maintenant = time(NULL);
-
-    if (bloc == NULL || noeudBloc == NULL || maintenant == (time_t)-1)
-    {
-        free(bloc);
-        free(noeudBloc);
-        return 0;
-    }
-
-    Slist *reste = fin->next;
-    fin->next = NULL;
-    file->front = reste;
-    if (reste == NULL)
-        file->rear = NULL;
-    file->size -= nombre;
-
-    int succes = 1;
-    for (Slist *noeud = debut; noeud != NULL; noeud = noeud->next)
-    {
-        if (noeud->info == NULL || !calculerHashTransaction(noeud->info))
-        {
-            succes = 0;
-            break;
-        }
-    }
-
-    if (succes)
-    {
-        bloc->index = dernier->index + 1;
-        bloc->timestamp = maintenant;
-        memcpy(bloc->previousHash, dernier->blockHash, HASHLENGTH);
-        bloc->nbTx = (int)nombre;
-        bloc->transactions = debut;
-        snprintf(bloc->minerName, sizeof(bloc->minerName), "%s", nomMineur);
-        snprintf(bloc->comment, sizeof(bloc->comment), "%s", "Bloc mine");
-        bloc->nonce = 0;
-
-        succes = calculerRacineMerkle(debut, bloc->nbTx, bloc->merkleTree) &&
-                 minerBloc(bloc, blockchain->difficulty);
-    }
-
-    if (!succes)
-    {
-        fin->next = file->front;
-        file->front = debut;
-        if (file->rear == NULL)
-            file->rear = fin;
-        file->size += nombre;
-
-        free(bloc);
-        free(noeudBloc);
-        return 0;
-    }
-
-    noeudBloc->info = bloc;
-    noeudBloc->next = NULL;
-    dernierNoeud->next = noeudBloc;
-    blockchain->nbBlocks++;
-    return 1;
-}
-
-static int verifierBloc(const Block *bloc, const Block *precedent, int position, int difficulte)
-{
-    BYTE hash[HASHLENGTH];
-    BYTE racine[HASHLENGTH];
-    int nombre = 0;
-
-    if (bloc->index != position)
-    {
-        fprintf(stderr, "Bloc %d invalide : index %d au lieu de %d.\n", position, bloc->index, position);
-        return 0;
-    }
-
-    for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
-    {
-        const Transaction *transaction = noeud->info;
-
-        if (transaction == NULL || !calculerTxid(transaction, hash) ||
-            memcmp(hash, transaction->txid, HASHLENGTH - 1) != 0)
-        {
-            fprintf(stderr, "Bloc %d invalide : le txid de la transaction %d ne correspond pas a son contenu.\n",
-                    position, nombre);
-            return 0;
-        }
-
-        nombre++;
-        if (nombre > MAXTX)
-            break;
-    }
-
-    if (bloc->nbTx < 0 || bloc->nbTx > MAXTX || nombre != bloc->nbTx)
-    {
-        fprintf(stderr, "Bloc %d invalide : le nombre de transactions ne correspond pas a la liste.\n", position);
-        return 0;
-    }
-
-    if (!calculerRacineMerkle(bloc->transactions, bloc->nbTx, racine) ||
-        memcmp(racine, bloc->merkleTree, HASHLENGTH - 1) != 0)
-    {
-        fprintf(stderr, "Bloc %d invalide : la racine de Merkle ne correspond pas aux transactions.\n", position);
-        return 0;
-    }
-
-    if (!calculerHashBloc(bloc, hash) || memcmp(hash, bloc->blockHash, HASHLENGTH - 1) != 0)
-    {
-        fprintf(stderr, "Bloc %d invalide : le hash du bloc ne correspond pas a son contenu.\n", position);
-        return 0;
-    }
-
-    if (position == 0)
-    {
-        if (strlen((const char *)bloc->previousHash) != HASHLENGTH - 1 ||
-            strspn((const char *)bloc->previousHash, "0") != HASHLENGTH - 1 ||
-            bloc->nbTx != 0 || bloc->transactions != NULL || bloc->nonce != 0)
-        {
-            fprintf(stderr, "Genesis invalide : hash precedent nul, aucune transaction et nonce a zero attendus.\n");
-            return 0;
-        }
-
-        return 1;
-    }
-
-    if (memcmp(bloc->previousHash, precedent->blockHash, HASHLENGTH - 1) != 0)
-    {
-        fprintf(stderr, "Bloc %d invalide : le chainage avec le bloc %d est rompu.\n", position, position - 1);
-        return 0;
-    }
-
-    if (!hashRespecteDifficulte(bloc->blockHash, difficulte))
-    {
-        fprintf(stderr, "Bloc %d invalide : le hash ne respecte pas la difficulte (%d zeros).\n", position, difficulte);
-        return 0;
-    }
-
-    return 1;
-}
-
-int verifierIntegriteBlockchain(const Blockchain *blockchain)
-{
-    if (blockchain == NULL ||
-        blockchain->difficulty < 0 ||
-        blockchain->difficulty > SHA256_BLOCK_SIZE * 2 ||
-        blockchain->blocklist == NULL ||
-        blockchain->nbBlocks <= 0)
-    {
-        fprintf(stderr, "Blockchain invalide : difficulte ou genesis invalide.\n");
-        return 0;
-    }
-
-    const Block *precedent = NULL;
-    int position = 0;
-
-    for (const Slist *noeud = blockchain->blocklist; noeud != NULL; noeud = noeud->next)
-    {
-        const Block *bloc = noeud->info;
-
-        if (bloc == NULL)
-        {
-            fprintf(stderr, "Blockchain invalide : le bloc %d est vide.\n", position);
-            return 0;
-        }
-
-        if (!verifierBloc(bloc, precedent, position, blockchain->difficulty))
-            return 0;
-
-        precedent = bloc;
-        position++;
-    }
-
-    if (position != blockchain->nbBlocks)
-    {
-        fprintf(stderr, "Blockchain invalide : %d bloc(s) lies mais nbBlocks vaut %d.\n",
-                position, blockchain->nbBlocks);
-        return 0;
-    }
-
-    return 1;
-}
-
-typedef struct
-{
-    int existe;
-    int revoquee;
-    int blocDeclaration;
-    time_t dateCreation;
-    char proprietaire[HASHLENGTH];
-} EtatCle;
-
-static int codeEvenementCle(const char *typeTx)
-{
-    if (typeTx == NULL)
-        return 0;
-    if (strcmp(typeTx, "NCK") == 0)
-        return 1;
-    if (strcmp(typeTx, "RCK") == 0)
-        return 2;
-    if (strcmp(typeTx, "NSK") == 0)
-        return 3;
-    if (strcmp(typeTx, "RSK") == 0)
-        return 4;
-    return 0;
-}
-
-static int evenementEstDeclarationCle(int code)
-{
-    return code == 1 || code == 3;
-}
-
-static int evenementEstRevocationCle(int code)
-{
-    return code == 2 || code == 4;
-}
-
-static int familleEvenementCle(int code)
-{
-    return (code == 1 || code == 2) ? 0 : 1;
-}
-
-static int familleTypeCreation(const char *typeCreation)
-{
-    if (typeCreation == NULL)
-        return -1;
-    if (strcmp(typeCreation, "NCK") == 0)
-        return 0;
-    if (strcmp(typeCreation, "NSK") == 0)
-        return 1;
-    return -1;
-}
-
-static const char *libelleEvenementCle(int code)
-{
-    switch (code)
-    {
-    case 1:
-        return "diffusion d'une clef de chiffrement";
-    case 2:
-        return "revocation d'une clef de chiffrement";
-    case 3:
-        return "creation d'une clef de verification de signature";
-    case 4:
-        return "revocation d'une clef de verification de signature";
-    default:
-        return "evenement inconnu";
-    }
-}
-
-static int evenementCleValide(const EtatCle *etat, int code, const char *expediteur)
-{
-    int memeProprietaire = etat->existe &&
-                           strncmp(etat->proprietaire, expediteur, HASHLENGTH - 1) == 0;
-
-    if (evenementEstDeclarationCle(code))
-        return !etat->existe || memeProprietaire;
-    if (evenementEstRevocationCle(code))
-        return memeProprietaire && !etat->revoquee;
-    return 0;
-}
-
-static void appliquerEvenementCle(EtatCle *etat, int code, const char *expediteur,
-                                  int numeroBloc, time_t dateCreation)
-{
-    if (evenementEstDeclarationCle(code))
-    {
-        etat->existe = 1;
-        etat->revoquee = 0;
-        etat->blocDeclaration = numeroBloc;
-        etat->dateCreation = dateCreation;
-        snprintf(etat->proprietaire, sizeof(etat->proprietaire), "%.*s", HASHLENGTH - 1, expediteur);
-    }
-    else
-    {
-        etat->revoquee = 1;
-    }
-}
-
-static void rejouerEvenementsCle(const Blockchain *blockchain, const char *cle, int famille, EtatCle *etat)
-{
-    memset(etat, 0, sizeof(*etat));
-    etat->blocDeclaration = -1;
-
-    if (blockchain == NULL)
-        return;
-
-    for (const Slist *noeudBloc = blockchain->blocklist; noeudBloc != NULL; noeudBloc = noeudBloc->next)
-    {
-        const Block *bloc = noeudBloc->info;
-
-        if (bloc == NULL)
-            continue;
-
-        for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
-        {
-            const Transaction *transaction = noeud->info;
-            int code = (transaction != NULL) ? codeEvenementCle(transaction->typeTx) : 0;
-
-            if (code == 0 || familleEvenementCle(code) != famille ||
-                transaction->Key == NULL || strcmp(transaction->Key, cle) != 0)
-                continue;
-
-            if (evenementCleValide(etat, code, (const char *)transaction->adSender))
-                appliquerEvenementCle(etat, code, (const char *)transaction->adSender,
-                                      bloc->index, transaction->timestamp);
-        }
-    }
-}
-
-static const Transaction *premiereDeclarationCle(const Blockchain *blockchain, const char *cle, int famille)
-{
-    for (const Slist *noeudBloc = blockchain->blocklist; noeudBloc != NULL; noeudBloc = noeudBloc->next)
-    {
-        const Block *bloc = noeudBloc->info;
-
-        if (bloc == NULL)
-            continue;
-
-        for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
-        {
-            const Transaction *transaction = noeud->info;
-            int code = (transaction != NULL) ? codeEvenementCle(transaction->typeTx) : 0;
-
-            if (evenementEstDeclarationCle(code) && familleEvenementCle(code) == famille &&
-                transaction->Key != NULL && strcmp(transaction->Key, cle) == 0)
-                return transaction;
-        }
-    }
-
-    return NULL;
-}
-
-static void ecrireDateBlockchain(FILE *sortie, time_t date)
-{
-    char tampon[32];
-    struct tm *temps = gmtime(&date);
-
-    if (temps != NULL && strftime(tampon, sizeof(tampon), "%Y-%m-%d %H:%M:%S", temps) > 0)
-        fprintf(sortie, "%s UTC", tampon);
-    else
-        fprintf(sortie, "%lld", (long long)date);
-}
-
-int afficherIdentiteEmetteur(const Transaction *transaction, FILE *sortie)
-{
-    if (transaction == NULL || sortie == NULL ||
-        transaction->issuerEmail == NULL || transaction->issuerEmail[0] == '\0' ||
-        transaction->issuerPublicKeys == NULL || transaction->issuerPublicKeys[0] == '\0')
-        return 0;
-
-    if (fprintf(sortie, "    Courriel emetteur       : %s\n"
-                        "    Cles publiques emetteur : %s\n",
-                transaction->issuerEmail, transaction->issuerPublicKeys) < 0)
-        return 0;
-
-    return 1;
-}
-
-static void ecrireTransactionBlockchain(FILE *sortie, const Transaction *transaction, int position)
-{
-    int code = codeEvenementCle(transaction->typeTx);
-
-    fprintf(sortie, "  Transaction %d\n", position);
-    fprintf(sortie, "    txid        : %.*s\n", HASHLENGTH - 1, (const char *)transaction->txid);
-    fprintf(sortie, "    Date        : ");
-    ecrireDateBlockchain(sortie, transaction->timestamp);
-    fprintf(sortie, "\n");
-    fprintf(sortie, "    De          : %.*s\n", HASHLENGTH - 1, (const char *)transaction->adSender);
-    fprintf(sortie, "    Vers        : %.*s\n", HASHLENGTH - 1, (const char *)transaction->adReceiver);
-    fprintf(sortie, "    Montant     : %ld token(s)\n", transaction->txAmount);
-
-    if (code != 0)
-        fprintf(sortie, "    Evenement   : %s (%s)\n", transaction->typeTx, libelleEvenementCle(code));
-    else
-        fprintf(sortie, "    Evenement   : %s\n", transaction->typeTx != NULL ? transaction->typeTx : "-");
-
-    fprintf(sortie, "    Clef        : %s\n", transaction->Key != NULL ? transaction->Key : "-");
-    fprintf(sortie, "    Signature   : %s\n", transaction->Signature != NULL ? transaction->Signature : "-");
-    if (transaction->issuerEmail != NULL && transaction->issuerPublicKeys != NULL)
-        afficherIdentiteEmetteur(transaction, sortie);
-    fprintf(sortie, "    Commentaire : %.*s\n", MAX_STRING - 1, transaction->comment);
-}
-
-static void ecrireBlocBlockchain(FILE *sortie, const Block *bloc)
-{
-    int position = 1;
-
-    fprintf(sortie, "===== Bloc %d =====\n", bloc->index);
-    fprintf(sortie, "Date           : ");
-    ecrireDateBlockchain(sortie, bloc->timestamp);
-    fprintf(sortie, "\n");
-    fprintf(sortie, "Mineur         : %.*s\n", MAX_STRING - 1, bloc->minerName);
-    fprintf(sortie, "Commentaire    : %.*s\n", MAX_STRING - 1, bloc->comment);
-    fprintf(sortie, "Nonce          : %ld\n", bloc->nonce);
-    fprintf(sortie, "Hash precedent : %.*s\n", HASHLENGTH - 1, (const char *)bloc->previousHash);
-    fprintf(sortie, "Racine Merkle  : %.*s\n", HASHLENGTH - 1, (const char *)bloc->merkleTree);
-    fprintf(sortie, "Hash du bloc   : %.*s\n", HASHLENGTH - 1, (const char *)bloc->blockHash);
-    fprintf(sortie, "Transactions   : %d\n", bloc->nbTx);
-
-    for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
-    {
-        if (noeud->info != NULL)
-            ecrireTransactionBlockchain(sortie, noeud->info, position);
-        position++;
-    }
-}
-
-int afficherBlockchain(const Blockchain *blockchain, FILE *sortie)
-{
-    if (blockchain == NULL || sortie == NULL || blockchain->blocklist == NULL)
-        return 0;
-
-    fprintf(sortie, "Blockchain : %d bloc(s), difficulte %d\n\n", blockchain->nbBlocks, blockchain->difficulty);
-
-    for (const Slist *noeud = blockchain->blocklist; noeud != NULL; noeud = noeud->next)
-    {
-        if (noeud->info == NULL)
-            continue;
-
-        ecrireBlocBlockchain(sortie, noeud->info);
-        fprintf(sortie, "\n");
-    }
-
-    return 1;
-}
-
-int afficherBloc(const Blockchain *blockchain, int numero, FILE *sortie)
-{
-    if (blockchain == NULL || sortie == NULL)
-        return 0;
-
-    for (const Slist *noeud = blockchain->blocklist; noeud != NULL; noeud = noeud->next)
-    {
-        const Block *bloc = noeud->info;
-
-        if (bloc != NULL && bloc->index == numero)
-        {
-            ecrireBlocBlockchain(sortie, bloc);
-            return 1;
-        }
-    }
-
-    return 0;
-}
-
-int rechercherProprietaireCle(const Blockchain *blockchain, const char *cle,
-                              const char *typeCreation, char proprietaire[HASHLENGTH])
-{
-    EtatCle etat;
-    int famille = familleTypeCreation(typeCreation);
-
-    if (proprietaire == NULL)
-        return 0;
-
-    proprietaire[0] = '\0';
-
-    if (blockchain == NULL || cle == NULL || cle[0] == '\0' || famille < 0)
-        return 0;
-
-    rejouerEvenementsCle(blockchain, cle, famille, &etat);
-    if (!etat.existe || etat.revoquee)
-        return 0;
-
-    memcpy(proprietaire, etat.proprietaire, HASHLENGTH);
-    return 1;
-}
-
-int afficherClesUtilisateur(const Blockchain *blockchain, const char *utilisateur, FILE *sortie)
-{
-    int nbCles = 0;
-
-    if (blockchain == NULL || utilisateur == NULL || utilisateur[0] == '\0' || sortie == NULL)
-        return 0;
-
-    for (const Slist *noeudBloc = blockchain->blocklist; noeudBloc != NULL; noeudBloc = noeudBloc->next)
-    {
-        const Block *bloc = noeudBloc->info;
-
-        if (bloc == NULL)
-            continue;
-
-        for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
-        {
-            const Transaction *transaction = noeud->info;
-            int code = (transaction != NULL) ? codeEvenementCle(transaction->typeTx) : 0;
-            EtatCle etat;
-            int famille;
-
-            if (!evenementEstDeclarationCle(code) || transaction->Key == NULL || transaction->Key[0] == '\0')
-                continue;
-
-            famille = familleEvenementCle(code);
-            if (premiereDeclarationCle(blockchain, transaction->Key, famille) != transaction)
-                continue;
-
-            rejouerEvenementsCle(blockchain, transaction->Key, famille, &etat);
-            if (!etat.existe || strncmp(etat.proprietaire, utilisateur, HASHLENGTH - 1) != 0)
-                continue;
-
-            if (nbCles == 0)
-                fprintf(sortie, "Clefs de %s :\n", utilisateur);
-
-            fprintf(sortie, "  - %s | %s | %s | bloc %d | %s\n", transaction->Key,
-                    famille == 0 ? "NCK" : "NSK", famille == 0 ? "chiffrement" : "signature",
-                    etat.blocDeclaration, etat.revoquee ? "REVOQUEE" : "VALIDE");
-            nbCles++;
-        }
-    }
-
-    if (nbCles == 0)
-        fprintf(sortie, "Aucune clef declaree par %s.\n", utilisateur);
-
-    return 1;
-}
-
-int cleEstRevoquee(const Blockchain *blockchain, const char *cle, const char *typeCreation, int *revoquee)
-{
-    EtatCle etat;
-    int famille = familleTypeCreation(typeCreation);
-
-    if (revoquee == NULL)
-        return 0;
-
-    *revoquee = 0;
-
-    if (blockchain == NULL || cle == NULL || cle[0] == '\0' || famille < 0)
-        return 0;
-
-    rejouerEvenementsCle(blockchain, cle, famille, &etat);
-    if (!etat.existe)
-        return 0;
-
-    *revoquee = etat.revoquee;
-    return 1;
-}
-
-int obtenirDateCreationCle(const Blockchain *blockchain, const char *cle,
-                           const char *typeCreation, time_t *dateCreation)
-{
-    EtatCle etat;
-    int famille = familleTypeCreation(typeCreation);
-
-    if (dateCreation == NULL)
-        return 0;
-
-    *dateCreation = (time_t)0;
-    if (blockchain == NULL || cle == NULL || cle[0] == '\0' || famille < 0)
-        return 0;
-
-    rejouerEvenementsCle(blockchain, cle, famille, &etat);
-    if (!etat.existe)
-        return 0;
-
-    *dateCreation = etat.dateCreation;
-    return 1;
-}
-
-int validerEvenementCle(const Blockchain *blockchain, const TransactionQueue *file,
-                        size_t nombrePrecedentes, const Transaction *transaction)
-{
-    EtatCle etat;
-    int code;
-    int famille;
-    const Slist *noeud;
-
-    if (blockchain == NULL || file == NULL || transaction == NULL)
-        return 0;
-
-    code = codeEvenementCle(transaction->typeTx);
-    if (code == 0 || transaction->Key == NULL || transaction->Key[0] == '\0' ||
-        memchr(transaction->adSender, '\0', sizeof(transaction->adSender)) == NULL ||
-        transaction->adSender[0] == '\0' || nombrePrecedentes > file->size)
-        return 0;
-
-    famille = familleEvenementCle(code);
-    rejouerEvenementsCle(blockchain, transaction->Key, famille, &etat);
-
-    noeud = file->front;
-    for (size_t i = 0; i < nombrePrecedentes; i++)
-    {
-        if (noeud == NULL || noeud->info == NULL)
-            return 0;
-
-        const Transaction *precedente = noeud->info;
-        int codePrecedent = codeEvenementCle(precedente->typeTx);
-        if (codePrecedent != 0 &&
-            familleEvenementCle(codePrecedent) == famille &&
-            precedente->Key != NULL &&
-            strcmp(precedente->Key, transaction->Key) == 0)
-        {
-            if (memchr(precedente->adSender, '\0', sizeof(precedente->adSender)) == NULL ||
-                precedente->adSender[0] == '\0' ||
-                !evenementCleValide(&etat, codePrecedent,
-                                    (const char *)precedente->adSender))
-                return 0;
-            appliquerEvenementCle(&etat, codePrecedent,
-                                  (const char *)precedente->adSender, -1,
-                                  precedente->timestamp);
-        }
-
-        noeud = noeud->next;
-    }
-
-    return evenementCleValide(&etat, code, (const char *)transaction->adSender);
 }

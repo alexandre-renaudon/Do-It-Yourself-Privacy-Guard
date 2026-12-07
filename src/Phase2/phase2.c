@@ -1,5 +1,7 @@
 #include "phase2.h"
 
+/// 1. Exponentiation modulaire GMP et chiffrement de blocs
+
 void puissance_mod_n_gmp(mpz_t res, uint64_t a, uint64_t e, uint64_t n) {
 
     mpz_t base, mod;
@@ -42,6 +44,8 @@ void dechiffrerBloc(uint64_t intChiffre, uint8_t *blocDechiffre, rsaKey_t privKe
 
     mpz_clear(intDechiffre);
 }
+
+/// 2. Chiffrement et dechiffrement de fichiers par blocs
 
 int chiffrageBlocFichier (const char *fichierEntree, const char *fichierSortie, rsaKey_t pubKey) {
     /// \brief chiffre un fichier par bloc, en ayant comme 1er bloc en en-tete la taille du fichier a chiffrer
@@ -202,6 +206,8 @@ int dechiffrage_bloc_fichier (const char *fichierEntree, const char *fichierSort
     return succes;
 }
 
+/// 3. Sauvegarde et chargement de cles publiques
+
 int sauvegarder_cle_publique_base64(rsaKey_t pubKey, const char *fichierSortie)
 {
     if (fichierSortie == NULL) {
@@ -327,6 +333,8 @@ int charger_cle_publique_base64(const char *fichierEntree, rsaKey_t *pubKey)
     pubKey->N = module;
     return 1;
 }
+
+/// 4. Conversion des fichiers chiffres et validation du Base64
 
 int conversion_binaire_chiffre_vers_base64(const char *fichierEntree, const char *fichierSortie) {
     /// \brief Convertit un fichier binaire chiffre en fichier texte Base64

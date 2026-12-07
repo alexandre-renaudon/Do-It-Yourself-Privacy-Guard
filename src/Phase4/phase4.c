@@ -1,5 +1,7 @@
 #include "phase4.h"
 
+/// 1. Calcul du digest SHA-256
+
 int calculerSHA(const char *nomFichier, char digestHex[SHA256_BLOCK_SIZE * 2 + 1])
 {
     if (nomFichier == NULL || digestHex == NULL)
@@ -50,6 +52,8 @@ int calculerSHA(const char *nomFichier, char digestHex[SHA256_BLOCK_SIZE * 2 + 1
 
     return 1;
 }
+
+/// 2. Signature et verification du digest d'un fichier
 
 int signerFichierSHA(const char *fileIn, const char *fileOut, rsaKey_t clePrivee)
 {
@@ -167,6 +171,8 @@ int verifierSignatureSHA(const char *fileIn, const char *fichierSignatureBin, rs
 
     return valide;
 }
+
+/// 3. Chiffrement et signature du digest, puis verification
 
 int signerDigestChiffreSHA(const char *fileIn, const char *fichierDigestChiffre, const char *fichierSignatureBin, rsaKey_t clePubliqueChiffrement, rsaKey_t clePriveeSignature)
 {

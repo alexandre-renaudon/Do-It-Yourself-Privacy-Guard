@@ -1,5 +1,7 @@
 #include "phase1.h"
 
+/// 1. Affichage et persistance des cles
+
 void afficherCle(rsaKey_t key)
 {
     printf("E = %lx\n",key.E);
@@ -19,6 +21,8 @@ void chargerCles(const char *nomFichier, keyPair_t *keyPair)
     fscanf(f,"%lx %lx %lx %lx",&(keyPair->pubKey.E), &(keyPair->pubKey.N), &(keyPair->privKey.E), &(keyPair->privKey.N));
     closeFile(f);
 }
+
+/// 2. Chiffrement RSA des caracteres et des tableaux
 
 uint64_t chiffrerCaractere(uint8_t caractere, rsaKey_t pubKey)
 {
@@ -47,6 +51,8 @@ void dechiffrerTableau(const uint64_t *entree, uint8_t *sortie, int taille, rsaK
         sortie[i] = dechiffrerCaractere(entree[i],priKey);
     }
 }
+
+/// 3. Chiffrement et dechiffrement de fichiers
 
 void chiffrerFichier(const char *fichierIn, const char *fichierOut, rsaKey_t pubKey)
 {
@@ -83,6 +89,8 @@ void dechiffrerFichier(const char *fichierIn, const char *fichierOut, rsaKey_t p
     closeFile(in);
     closeFile(out);
 }
+
+/// 4. Conversion entre octets, fichiers et Base64
 
 char* arrBytesToArrBase64(const uint8_t *arrBytes, size_t input_length,size_t *output_length)
 {
