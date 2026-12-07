@@ -103,12 +103,16 @@ static int testerFileTransactions(void)
     char type1[16] = "NCK";
     char cle1[32] = "cle-publique-1";
     char signature1[32] = "signature-1";
+    char courriel1[64] = "alice@example.test";
+    char clesPubliques1[64] = "cle-signature-alice";
     Transaction premiere = {0};
     premiere.timestamp = 100;
     premiere.txAmount = 10;
     premiere.typeTx = type1;
     premiere.Key = cle1;
     premiere.Signature = signature1;
+    premiere.issuerEmail = courriel1;
+    premiere.issuerPublicKeys = clesPubliques1;
     snprintf((char *)premiere.adSender, sizeof(premiere.adSender), "%s", "alice");
     snprintf((char *)premiere.adReceiver, sizeof(premiere.adReceiver), "%s", "institution");
 
@@ -131,14 +135,33 @@ static int testerFileTransactions(void)
     strcpy(type1, "XXX");
     strcpy(cle1, "cle-modifiee");
     strcpy(signature1, "signature-modifiee");
+    strcpy(courriel1, "modifie@example.test");
+    strcpy(clesPubliques1, "cles-modifiees");
 
     Transaction *recue = retirerTransactionFile(&file);
     verifier("Premiere transaction retiree en premier",
              recue != NULL && strcmp(recue->typeTx, "NCK") == 0 &&
              strcmp(recue->Key, "cle-publique-1") == 0 &&
              strcmp(recue->Signature, "signature-1") == 0 &&
+             strcmp(recue->issuerEmail, "alice@example.test") == 0 &&
+             strcmp(recue->issuerPublicKeys, "cle-signature-alice") == 0 &&
              strcmp((const char *)recue->adSender, "alice") == 0 &&
              recue->txAmount == 10);
+    FILE *sortieIdentite = tmpfile();
+    int affichageIdentiteOK = sortieIdentite != NULL &&
+                             afficherIdentiteEmetteur(recue, sortieIdentite);
+    if (sortieIdentite != NULL)
+    {
+        rewind(sortieIdentite);
+        char texteIdentite[256];
+        size_t longueurIdentite = fread(texteIdentite, 1, sizeof(texteIdentite) - 1, sortieIdentite);
+        texteIdentite[longueurIdentite] = '\0';
+        affichageIdentiteOK = affichageIdentiteOK &&
+                              strstr(texteIdentite, "alice@example.test") != NULL &&
+                              strstr(texteIdentite, "cle-signature-alice") != NULL;
+        fclose(sortieIdentite);
+    }
+    verifier("Identite emetteur affichee", affichageIdentiteOK);
     detruireTransaction(recue);
     verifier("Une transaction reste dans la file", file.size == 1 && file.front == file.rear);
 
@@ -183,6 +206,20 @@ static int testerHashesEtIntegrite(void)
              calculerHashTransaction(&transaction) &&
              strcmp((const char *)transaction.txid,
                     "bae01d949dc8bb3df92b563acfddf9f232b8be4623aefc21c5ffd936fea926a4") == 0);
+    BYTE hashSansIdentite[HASHLENGTH];
+    memcpy(hashSansIdentite, transaction.txid, HASHLENGTH);
+    verifier("Identite emetteur definie et incluse dans le hash",
+             definirIdentiteEmetteur(&transaction, "alice@example.test", "cle-signature-alice") &&
+             calculerHashTransaction(&transaction) &&
+             memcmp(hashSansIdentite, transaction.txid, HASHLENGTH) != 0);
+    verifier("Identite emetteur vide refusee sans remplacement",
+             !definirIdentiteEmetteur(&transaction, "", "cle-signature-alice") &&
+             strcmp(transaction.issuerEmail, "alice@example.test") == 0);
+    free(transaction.issuerEmail);
+    free(transaction.issuerPublicKeys);
+    transaction.issuerEmail = NULL;
+    transaction.issuerPublicKeys = NULL;
+    calculerHashTransaction(&transaction);
 
     Slist transactionNoeud = { .info = &transaction, .next = NULL };
     BYTE racine[HASHLENGTH];
@@ -829,7 +866,8 @@ static int testerBouclePhase5(void)
     }
 
     int preparationOK =
-        fputs("9\n1\nuser1\n1\ncle-boucle\n3\n0\n1\n", entree) >= 0 &&
+        fputs("9\n1\nuser1\n1\ncle-boucle\nalice@example.test\ncle-signature-user1\n"
+              "3\n0\n1\n", entree) >= 0 &&
         fflush(entree) == 0;
     rewind(entree);
     verifier("Preparation de la session interactive simulee", preparationOK);

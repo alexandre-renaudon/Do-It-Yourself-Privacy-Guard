@@ -460,7 +460,37 @@ void detruireTransaction(Transaction *transaction)
     free(transaction->typeTx);
     free(transaction->Key);
     free(transaction->Signature);
+    free(transaction->issuerEmail);
+    free(transaction->issuerPublicKeys);
     free(transaction);
+}
+
+int definirIdentiteEmetteur(Transaction *transaction, const char *courriel,
+                            const char *clesPubliques)
+{
+    char *copieCourriel;
+    char *copieClesPubliques;
+
+    if (transaction == NULL || transaction->issuerEmail != NULL ||
+        transaction->issuerPublicKeys != NULL ||
+        courriel == NULL || courriel[0] == '\0' ||
+        clesPubliques == NULL || clesPubliques[0] == '\0')
+        return 0;
+
+    copieCourriel = copierTexte(courriel);
+    copieClesPubliques = copierTexte(clesPubliques);
+    if (copieCourriel == NULL || copieClesPubliques == NULL)
+    {
+        free(copieCourriel);
+        free(copieClesPubliques);
+        return 0;
+    }
+
+    free(transaction->issuerEmail);
+    free(transaction->issuerPublicKeys);
+    transaction->issuerEmail = copieCourriel;
+    transaction->issuerPublicKeys = copieClesPubliques;
+    return 1;
 }
 
 int ajouterTransactionFile(TransactionQueue *file, const Transaction *transaction)
@@ -476,10 +506,14 @@ int ajouterTransactionFile(TransactionQueue *file, const Transaction *transactio
     copie->typeTx = copierTexte(transaction->typeTx);
     copie->Key = copierTexte(transaction->Key);
     copie->Signature = copierTexte(transaction->Signature);
+    copie->issuerEmail = copierTexte(transaction->issuerEmail);
+    copie->issuerPublicKeys = copierTexte(transaction->issuerPublicKeys);
 
     if ((transaction->typeTx != NULL && copie->typeTx == NULL) ||
         (transaction->Key != NULL && copie->Key == NULL) ||
-        (transaction->Signature != NULL && copie->Signature == NULL))
+        (transaction->Signature != NULL && copie->Signature == NULL) ||
+        (transaction->issuerEmail != NULL && copie->issuerEmail == NULL) ||
+        (transaction->issuerPublicKeys != NULL && copie->issuerPublicKeys == NULL))
     {
         detruireTransaction(copie);
         return 0;
@@ -704,6 +738,8 @@ static int creerDemandeDepuisEntree(const Blockchain *blockchain,
     char nomUtilisateur[MAX_STRING];
     char choixEvenement[16];
     char cle[MAX_BUF];
+    char courriel[MAX_BUF];
+    char clesPubliques[MAX_BUF];
 
     fprintf(sortie, "Utilisateur demandeur (user1..user%u) : ", (unsigned int)MAX_USERS);
     int resultatLecture = lireLigne(entree, erreur, nomUtilisateur, sizeof(nomUtilisateur));
@@ -738,6 +774,30 @@ static int creerDemandeDepuisEntree(const Blockchain *blockchain,
         return 1;
     }
 
+    fprintf(sortie, "Courriel de l'emetteur : ");
+    resultatLecture = lireLigne(entree, erreur, courriel, sizeof(courriel));
+    if (resultatLecture == 0)
+        return 0;
+    if (resultatLecture < 0)
+        return 1;
+    if (courriel[0] == '\0')
+    {
+        fprintf(erreur, "Le courriel ne peut pas etre vide.\n");
+        return 1;
+    }
+
+    fprintf(sortie, "Cles publiques de l'emetteur : ");
+    resultatLecture = lireLigne(entree, erreur, clesPubliques, sizeof(clesPubliques));
+    if (resultatLecture == 0)
+        return 0;
+    if (resultatLecture < 0)
+        return 1;
+    if (clesPubliques[0] == '\0')
+    {
+        fprintf(erreur, "Les cles publiques ne peuvent pas etre vides.\n");
+        return 1;
+    }
+
     Transaction transaction = {0};
     transaction.timestamp = time(NULL);
     if (transaction.timestamp == (time_t)-1)
@@ -765,16 +825,26 @@ static int creerDemandeDepuisEntree(const Blockchain *blockchain,
         return 1;
     }
 
+    if (!definirIdentiteEmetteur(&transaction, courriel, clesPubliques))
+    {
+        fprintf(erreur, "Impossible d'enregistrer l'identite de l'emetteur.\n");
+        return 1;
+    }
+
     if (!soumettreTransaction(blockchain, registry, file, &transaction))
     {
         fprintf(erreur, "Demande refusee : compte inconnu, solde insuffisant ou "
                         "parametres invalides. Aucun debit n'a ete effectue.\n");
+        free(transaction.issuerEmail);
+        free(transaction.issuerPublicKeys);
         return 1;
     }
 
     fprintf(sortie, "Demande %s acceptee; %u tokens debites. "
                     "%zu transaction(s) en attente.\n",
             transaction.typeTx, PHASE5_TRANSACTION_COST, file->size);
+    free(transaction.issuerEmail);
+    free(transaction.issuerPublicKeys);
     return 1;
 }
 
@@ -964,15 +1034,24 @@ static int calculerTxid(const Transaction *transaction, BYTE txid[HASHLENGTH])
     const char *type = (transaction->typeTx != NULL) ? transaction->typeTx : "";
     const char *cle = (transaction->Key != NULL) ? transaction->Key : "";
     const char *signature = (transaction->Signature != NULL) ? transaction->Signature : "";
+    const char *courrielEmetteur = (transaction->issuerEmail != NULL) ? transaction->issuerEmail : "";
+    const char *clesPubliquesEmetteur =
+        (transaction->issuerPublicKeys != NULL) ? transaction->issuerPublicKeys : "";
 
     size_t lExpediteur = longueurBornee(expediteur, HASHLENGTH - 1);
     size_t lDestinataire = longueurBornee(destinataire, HASHLENGTH - 1);
     size_t lType = strlen(type);
     size_t lCle = strlen(cle);
     size_t lSignature = strlen(signature);
+    size_t lCourrielEmetteur = strlen(courrielEmetteur);
+    size_t lClesPubliquesEmetteur = strlen(clesPubliquesEmetteur);
     size_t lCommentaire = longueurBornee(transaction->comment, MAX_STRING - 1);
 
-    size_t capacite = lExpediteur + lDestinataire + lType + lCle + lSignature + lCommentaire + 256;
+    int identitePresente = transaction->issuerEmail != NULL ||
+                           transaction->issuerPublicKeys != NULL;
+    size_t capacite = lExpediteur + lDestinataire + lType + lCle + lSignature +
+                      (identitePresente ? lCourrielEmetteur + lClesPubliquesEmetteur + 64 : 0) +
+                      lCommentaire + 256;
     char *contenu = malloc(capacite);
     size_t position = 0;
     BYTE premierHash[SHA256_BLOCK_SIZE];
@@ -988,6 +1067,9 @@ static int calculerTxid(const Transaction *transaction, BYTE txid[HASHLENGTH])
         !ajouterChampTexte(contenu, capacite, &position, type, lType) ||
         !ajouterChampTexte(contenu, capacite, &position, cle, lCle) ||
         !ajouterChampTexte(contenu, capacite, &position, signature, lSignature) ||
+        (identitePresente &&
+         (!ajouterChampTexte(contenu, capacite, &position, courrielEmetteur, lCourrielEmetteur) ||
+          !ajouterChampTexte(contenu, capacite, &position, clesPubliquesEmetteur, lClesPubliquesEmetteur))) ||
         !ajouterChampTexte(contenu, capacite, &position, transaction->comment, lCommentaire))
     {
         free(contenu);
@@ -1338,23 +1420,29 @@ int verifierIntegriteBlockchain(const Blockchain *blockchain)
 /*
  * TODO Phase 5 — fonctionnalités supplémentaires restantes
  *
+ * Déjà implémentées :
+ * - Affichage de la blockchain et d'un bloc, recherche du propriétaire, liste
+ *   des clés, consultation de leur état de révocation et date de déclaration.
+ * - Validation des événements NCK/RCK/NSK/RSK lors de la soumission et du
+ *   minage, avec prise en compte des transactions précédentes en attente.
+ * - Identité de l'émetteur (courriel et clés publiques) : saisie, copie,
+ *   libération, sérialisation/hash et affichage des transactions.
+ *
  * À faire :
- * 1. Identité de l'émetteur (courriel et clés publiques) : ajouter les champs
- *    à Transaction, les copier/libérer avec les autres champs dynamiques,
- *    les inclure dans la sérialisation et le hash, les collecter à la création
- *    d'une demande et les afficher. Ajouter des tests de copie, hash et affichage.
- * 2. Ajouter des tests dédiés aux fonctionnalités supplémentaires déjà
- *    implémentées et décider si elles doivent être accessibles depuis le menu
- *    interactif Phase 5.
+ * 1. Ajouter des tests dédiés aux fonctions de consultation déjà implémentées
+ *    (affichage blockchain/bloc, recherche propriétaire, liste des clés, état
+ *    de révocation et date de création).
+ * 2. Décider si les fonctions supplémentaires doivent être accessibles depuis
+ *    le menu interactif Phase 5 et les intégrer si c'est souhaité.
  */
- typedef struct
+typedef struct
 {
     int existe;
     int revoquee;
     int blocDeclaration;
-     time_t dateCreation;
-     char proprietaire[HASHLENGTH];
- } EtatCle;
+    time_t dateCreation;
+    char proprietaire[HASHLENGTH];
+} EtatCle;
 
 static int codeEvenementCle(const char *typeTx)
 {
@@ -1508,6 +1596,21 @@ static void ecrireDateBlockchain(FILE *sortie, time_t date)
         fprintf(sortie, "%lld", (long long)date);
 }
 
+int afficherIdentiteEmetteur(const Transaction *transaction, FILE *sortie)
+{
+    if (transaction == NULL || sortie == NULL ||
+        transaction->issuerEmail == NULL || transaction->issuerEmail[0] == '\0' ||
+        transaction->issuerPublicKeys == NULL || transaction->issuerPublicKeys[0] == '\0')
+        return 0;
+
+    if (fprintf(sortie, "    Courriel emetteur       : %s\n"
+                        "    Cles publiques emetteur : %s\n",
+                transaction->issuerEmail, transaction->issuerPublicKeys) < 0)
+        return 0;
+
+    return 1;
+}
+
 static void ecrireTransactionBlockchain(FILE *sortie, const Transaction *transaction, int position)
 {
     int code = codeEvenementCle(transaction->typeTx);
@@ -1528,6 +1631,8 @@ static void ecrireTransactionBlockchain(FILE *sortie, const Transaction *transac
 
     fprintf(sortie, "    Clef        : %s\n", transaction->Key != NULL ? transaction->Key : "-");
     fprintf(sortie, "    Signature   : %s\n", transaction->Signature != NULL ? transaction->Signature : "-");
+    if (transaction->issuerEmail != NULL && transaction->issuerPublicKeys != NULL)
+        afficherIdentiteEmetteur(transaction, sortie);
     fprintf(sortie, "    Commentaire : %.*s\n", MAX_STRING - 1, transaction->comment);
 }
 

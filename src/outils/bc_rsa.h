@@ -56,6 +56,8 @@ typedef struct transaction {
 	char * typeTx; //
 	char * Key; // pubkey
 	char * Signature;
+  char * issuerEmail; // courriel de l'émetteur, optionnel
+  char * issuerPublicKeys; // clés publiques de l'émetteur, optionnel
 	char comment[MAX_STRING];
 } Transaction;
 

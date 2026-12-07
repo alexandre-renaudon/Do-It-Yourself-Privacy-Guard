@@ -352,6 +352,30 @@ int obtenirDateCreationCle(const Blockchain *blockchain, const char *cle,
                            const char *typeCreation, time_t *dateCreation);
 
 /**
+ * @brief Définit l'identité de l'émetteur d'une transaction.
+ *
+ * La transaction doit être initialisée sans identité. Les deux champs sont
+ * copiés et doivent être non vides. En cas d'échec, la transaction reste
+ * inchangée.
+ *
+ * @param transaction Transaction à compléter.
+ * @param courriel Courriel de l'émetteur.
+ * @param clesPubliques Clés publiques de l'émetteur.
+ * @return 1 si l'identité est définie, 0 si les paramètres sont invalides ou
+ *         si une allocation échoue.
+ */
+int definirIdentiteEmetteur(Transaction *transaction, const char *courriel,
+                            const char *clesPubliques);
+
+/**
+ * @brief Affiche l'identité complète de l'émetteur d'une transaction.
+ * @param transaction Transaction à afficher.
+ * @param sortie Flux de sortie.
+ * @return 1 si l'identité est présente et affichée, 0 sinon.
+ */
+int afficherIdentiteEmetteur(const Transaction *transaction, FILE *sortie);
+
+/**
  * @brief Vérifie qu'un événement de clef est cohérent avec l'historique miné et la file.
  *
  * Contrôle le type d'événement, la clef et l'émetteur non vides, puis :

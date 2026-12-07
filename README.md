@@ -56,7 +56,7 @@ make phase3-test
 
 ### Phase 5 : registre de certification
 
-La boucle initialise les comptes `user1` à `user5` avec 100 tokens chacun et le compte `institution` avec 1000 tokens. Une demande de déclaration ou de révocation est envoyée à l'institution, coûte 10 tokens et est mise en file. Le minage traite au plus `MAXTX` demandes par bloc et verse 2 tokens au mineur choisi parmi les utilisateurs. Les demandes acceptées portent les codes `NCK`, `RCK`, `NSK` et `RSK`.
+La boucle initialise les comptes `user1` à `user5` avec 100 tokens chacun et le compte `institution` avec 1000 tokens. Une demande de déclaration ou de révocation est envoyée à l'institution, coûte 10 tokens et est mise en file. Le minage traite au plus `MAXTX` demandes par bloc et verse 2 tokens au mineur choisi parmi les utilisateurs. Les demandes acceptées portent les codes `NCK`, `RCK`, `NSK` et `RSK`; l'émetteur fournit aussi son courriel et ses clés publiques, enregistrés dans la transaction.
 
 Pour compiler et lancer la suite de tests de la phase 5 :
 
