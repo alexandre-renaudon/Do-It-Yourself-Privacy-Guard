@@ -18,8 +18,19 @@ void sauverCles(const char *nomFichier,const keyPair_t *keyPair)
 void chargerCles(const char *nomFichier, keyPair_t *keyPair)
 {
     FILE *f = openFile(nomFichier, "r");
-    fscanf(f,"%lx %lx %lx %lx",&(keyPair->pubKey.E), &(keyPair->pubKey.N), &(keyPair->privKey.E), &(keyPair->privKey.N));
+
+    keyPair_t clesChargees;
+    if (fscanf(f, "%lx %lx %lx %lx",
+               &clesChargees.pubKey.E, &clesChargees.pubKey.N,
+               &clesChargees.privKey.E, &clesChargees.privKey.N) != 4)
+    {
+        fprintf(stderr, "Erreur : fichier de cles incomplet ou invalide : %s\n", nomFichier);
+        closeFile(f);
+        exit(1);
+    }
+
     closeFile(f);
+    *keyPair = clesChargees;
 }
 
 /// 2. Chiffrement RSA des caracteres et des tableaux
@@ -107,12 +118,25 @@ void fichierVersBase64(const char *fichierIn, const char *fichierOut)
     FILE *in = openFile(fichierIn,"rb");
     FILE *out = openFile(fichierOut,"wb");
 
-    /* récupération de la taille du fichier */
-    fseek(in, 0, SEEK_END);
-    long taille = ftell(in);
-    rewind(in);
+    if (fseek(in, 0, SEEK_END) != 0)
+    {
+        perror(fichierIn);
+        closeFile(in);
+        closeFile(out);
+        exit(3);
+    }
 
-    unsigned char *buffer = malloc(taille);
+    long taille = ftell(in);
+    if (taille < 0 || (uintmax_t)taille > SIZE_MAX ||
+        fseek(in, 0, SEEK_SET) != 0)
+    {
+        fprintf(stderr, "Erreur : taille ou lecture du fichier invalide : %s\n", fichierIn);
+        closeFile(in);
+        closeFile(out);
+        exit(3);
+    }
+
+    unsigned char *buffer = malloc(taille > 0 ? (size_t)taille : 1);
 
     if (buffer == NULL)
     {
@@ -120,21 +144,36 @@ void fichierVersBase64(const char *fichierIn, const char *fichierOut)
         exit(3);
     }
 
-    fread(buffer, 1, taille, in);
+    if (fread(buffer, 1, (size_t)taille, in) != (size_t)taille || ferror(in))
+    {
+        fprintf(stderr, "Erreur lors de la lecture du fichier : %s\n", fichierIn);
+        free(buffer);
+        closeFile(in);
+        closeFile(out);
+        exit(3);
+    }
 
     size_t tailleBase64;
-    char *encode = base64_encode(buffer,taille,&tailleBase64);
+    char *encode = base64_encode(buffer, (size_t)taille, &tailleBase64);
 
     if (encode == NULL)
     {
-        perror("erreur base64_encode");
+        fprintf(stderr, "Erreur lors de l'encodage Base64 du fichier : %s\n", fichierIn);
         free(buffer);
         closeFile(in);
         closeFile(out);
         exit(4);
     }
 
-    fwrite(encode,1,tailleBase64,out);
+    if (fwrite(encode, 1, tailleBase64, out) != tailleBase64)
+    {
+        fprintf(stderr, "Erreur lors de l'ecriture du fichier Base64 : %s\n", fichierOut);
+        free(buffer);
+        free(encode);
+        closeFile(in);
+        closeFile(out);
+        exit(3);
+    }
 
     free(buffer);
     free(encode);
@@ -148,11 +187,25 @@ void base64VersFichier(const char *fichierIn, const char *fichierOut)
     FILE *in = openFile(fichierIn,"rb");
     FILE *out = openFile(fichierOut,"wb");
 
-    fseek(in,0,SEEK_END);
-    long taille = ftell(in);
-    rewind(in);
+    if (fseek(in, 0, SEEK_END) != 0)
+    {
+        perror(fichierIn);
+        closeFile(in);
+        closeFile(out);
+        exit(3);
+    }
 
-    char *buffer = malloc(taille);
+    long taille = ftell(in);
+    if (taille < 0 || (uintmax_t)taille > SIZE_MAX ||
+        fseek(in, 0, SEEK_SET) != 0)
+    {
+        fprintf(stderr, "Erreur : taille ou lecture du fichier invalide : %s\n", fichierIn);
+        closeFile(in);
+        closeFile(out);
+        exit(3);
+    }
+
+    char *buffer = malloc(taille > 0 ? (size_t)taille : 1);
 
     if (buffer == NULL)
     {
@@ -160,21 +213,44 @@ void base64VersFichier(const char *fichierIn, const char *fichierOut)
         exit(3);
     }
 
-    fread(buffer,1,taille,in);
+    if (fread(buffer, 1, (size_t)taille, in) != (size_t)taille || ferror(in))
+    {
+        fprintf(stderr, "Erreur lors de la lecture du fichier Base64 : %s\n", fichierIn);
+        free(buffer);
+        closeFile(in);
+        closeFile(out);
+        exit(3);
+    }
+
+    if (taille == 0)
+    {
+        free(buffer);
+        closeFile(in);
+        closeFile(out);
+        return;
+    }
 
     size_t tailleDecode;
-    unsigned char *decode = base64_decode(buffer,taille,&tailleDecode);
+    unsigned char *decode = base64_decode(buffer, (size_t)taille, &tailleDecode);
 
     if (decode == NULL)
     {
-        perror("erreur base64_decode");
+        fprintf(stderr, "Erreur lors du decodage Base64 du fichier : %s\n", fichierIn);
         free(buffer);
         closeFile(in);
         closeFile(out);
         exit(4);
     }
 
-    fwrite(decode,1,tailleDecode,out);
+    if (fwrite(decode, 1, tailleDecode, out) != tailleDecode)
+    {
+        fprintf(stderr, "Erreur lors de l'ecriture du fichier decode : %s\n", fichierOut);
+        free(buffer);
+        free(decode);
+        closeFile(in);
+        closeFile(out);
+        exit(3);
+    }
 
     free(buffer);
     free(decode);
