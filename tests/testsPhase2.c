@@ -4,6 +4,7 @@
 
 FILE* logfp ;
 static int nbEchecsTests;
+static int nbTestsTotal;
 
 static void test_puissance_mod_n_gmp() 
 {
@@ -12,6 +13,7 @@ static void test_puissance_mod_n_gmp()
 
     for (int i=0; i<10; i++)
     {
+        nbTestsTotal++;
         uint64_t a = rand() % 100 + 1;
         uint64_t e = rand() % 10 + 1;
         uint64_t n = rand() % 100 + 2;
@@ -50,6 +52,7 @@ static void test_chiffrement_dechiffrement_bloc(void)
 
     for (int i = 0; i < nbTests; i++)
     {
+        nbTestsTotal++;
         block_t blocOriginal;
         block_t blocDechiffre = {0, 0, 0, 0};
 
@@ -73,6 +76,7 @@ static void test_chiffrement_dechiffrement_bloc(void)
 
 static void tester_fichier(const uint8_t *donnees, size_t taille, int numero)
 {
+    nbTestsTotal++;
     const char *fichierOriginal = "tests/test_original.bin";
     const char *fichierChiffre = "tests/test_chiffre.bin";
     const char *fichierDechiffre = "tests/test_dechiffre.bin";
@@ -150,6 +154,7 @@ static void test_chiffrement_dechiffrement_fichier(void)
 
 static void test_cle_publique_base64(void)
 {
+    nbTestsTotal++;
     const char *fichierCle = "tests/test_cle_publique.b64";
 
     rsaKey_t cleOriginale;
@@ -199,6 +204,7 @@ static void tester_conversion_base64(
 
     /* Test binaire -> Base64 */
 
+    nbTestsTotal++;
     conversion_binaire_chiffre_vers_base64(
         fichierOriginal,
         fichierBase64
@@ -240,6 +246,7 @@ static void tester_conversion_base64(
 
     /* Test Base64 -> binaire */
 
+    nbTestsTotal++;
     if (!conversion_base64_vers_binaire_chiffre(fichierBase64, fichierFinal))
     {
         printf("[ECHEC] Cas %d : Base64 -> Binaire signale une erreur\n", numero);
@@ -321,6 +328,7 @@ static int test_entrees_invalides(void)
     if (f == NULL)
     {
         perror(fichierBase64);
+        nbTestsTotal++;
         return 1;
     }
     fputs("AA=A", f);
@@ -331,11 +339,13 @@ static int test_entrees_invalides(void)
     {
         perror(fichierBinaire);
         remove(fichierBase64);
+        nbTestsTotal++;
         return 1;
     }
     fputs("keep", f);
     fclose(f);
 
+    nbTestsTotal++;
     if (!conversion_base64_vers_binaire_chiffre(fichierBase64, fichierBinaire))
     {
         printf("[OK] Base64 mal forme refuse sans ecraser le fichier de sortie\n");
@@ -350,6 +360,7 @@ static int test_entrees_invalides(void)
     char contenu[5] = {0};
     size_t taille = f != NULL ? fread(contenu, 1, sizeof(contenu) - 1, f) : 0;
     if (f != NULL) fclose(f);
+    nbTestsTotal++;
     if (taille == 4 && memcmp(contenu, "keep", 4) == 0)
     {
         printf("[OK] La sortie reste intacte quand le Base64 est invalide\n");
@@ -366,6 +377,7 @@ static int test_entrees_invalides(void)
         perror(fichierChiffre);
         remove(fichierBase64);
         remove(fichierBinaire);
+        nbTestsTotal++;
         return nbEchecs + 1;
     }
     uint64_t tailleOriginale = 4;
@@ -374,6 +386,7 @@ static int test_entrees_invalides(void)
 
     remove(fichierDechiffre);
     rsaKey_t cleInutilisee = {1, 17};
+    nbTestsTotal++;
     if (!dechiffrage_bloc_fichier(fichierChiffre, fichierDechiffre, cleInutilisee))
     {
         printf("[OK] Fichier chiffre tronque refuse\n");
@@ -385,6 +398,7 @@ static int test_entrees_invalides(void)
     }
 
     f = fopen(fichierDechiffre, "rb");
+    nbTestsTotal++;
     if (f == NULL)
     {
         printf("[OK] Aucun fichier de sortie partiel cree en cas d'erreur\n");
@@ -459,7 +473,8 @@ int main() {
 
     closeFile(logfp);
     nbEchecs += nbEchecsTests;
-    printf("\nBILAN GLOBAL PHASE 2 : %s (%d echec(s))\n",
-           nbEchecs == 0 ? "OK" : "ECHEC", nbEchecs);
+    printf("\nBILAN GLOBAL PHASE 2 : %s (%d/%d tests reussis, %d echec(s))\n",
+           nbEchecs == 0 ? "OK" : "ECHEC",
+           nbTestsTotal - nbEchecs, nbTestsTotal, nbEchecs);
     return nbEchecs == 0 ? 0 : 1;
 }

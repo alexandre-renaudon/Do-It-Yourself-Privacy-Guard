@@ -41,11 +41,35 @@ Pour compiler uniquement l'application principale, utiliser `make` ou `make all`
 
 Le menu propose l'interpréteur des phases 3–4, le registre de certification de la phase 5 et le sous-menu des tests. Après avoir quitté un module ou les tests, le menu principal réapparaît.
 
+Depuis ce menu, choisir `1` pour l'interpréteur, `2` pour le registre de la phase 5, `3` pour les tests, ou `0` pour quitter l'application. La commande `quit` quitte l'interpréteur et ramène également au menu principal.
+
 Les phases 1 et 2 n'ont pas de programme interactif autonome : `bin/phase1` et `bin/phase2` sont leurs bancs de tests. De même, `bin/phase4` est le banc de tests de la phase 4 ; ses fonctionnalités sont accessibles depuis l'interpréteur des phases 3–4.
 
 ### Phase 5 : registre de certification
 
 Dans le menu principal, choisir le registre de certification de la phase 5.
+
+#### Parcours des menus
+
+Depuis le menu principal de `./bin/main` :
+
+1. Choisir `2. Registre de certification phase 5` pour entrer dans le registre.
+2. Dans le menu du registre, choisir :
+   - `1` pour soumettre une déclaration ou une révocation de clé ;
+   - `2` pour miner le prochain bloc ;
+   - `3` pour afficher l'état et les soldes ;
+   - `4` pour ouvrir le sous-menu de consultation ;
+   - `0` pour quitter le registre et revenir au menu principal.
+3. Dans « Consultation du registre », choisir :
+   - `1` pour afficher toute la blockchain ;
+   - `2` pour afficher un bloc par numéro (le bloc genesis porte le numéro `0`) ;
+   - `3` pour rechercher le propriétaire d'une clé ;
+   - `4` pour afficher les clés d'un utilisateur ;
+   - `5` pour vérifier si une clé est révoquée ;
+   - `6` pour afficher la date de création d'une clé ;
+   - `0` pour fermer la consultation et revenir au menu du registre.
+
+Si des transactions sont en attente au moment de quitter le registre, choisir `1` pour miner les transactions avant de quitter, `2` pour les abandonner (les frais déjà débités ne sont pas remboursés), ou `0` pour annuler la sortie et revenir au menu du registre. Après avoir quitté le registre, le menu principal s'affiche de nouveau.
 
 La boucle initialise les comptes `user1` à `user5` avec 100 tokens chacun et le compte `institution` avec 1000 tokens. Une demande de déclaration ou de révocation est envoyée à l'institution, coûte 10 tokens et est mise en file. Le minage traite au plus `MAXTX` demandes par bloc et verse 2 tokens au mineur choisi parmi les utilisateurs. Les demandes acceptées portent les codes `NCK`, `RCK`, `NSK` et `RSK`; l'émetteur fournit aussi son courriel et ses clés publiques, enregistrés dans la transaction.
 

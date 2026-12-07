@@ -433,6 +433,7 @@ static int testPhase13(rsaKey_t pubKey)
 int main(void)
 {
     int nbEchecs = 0;
+    const int nbTestsTotal = 2562 + 7 + 4 + 6;
     srand((unsigned int)time(NULL));
 
     logfp = openFile("./logs/logfp.log","w");
@@ -448,7 +449,8 @@ int main(void)
     free(keyPair);
     closeFile(logfp);
 
-    printf("\nBILAN GLOBAL PHASE 1 : %s (%d echec(s))\n",
-           nbEchecs == 0 ? "OK" : "ECHEC", nbEchecs);
+    printf("\nBILAN GLOBAL PHASE 1 : %s (%d/%d tests reussis, %d echec(s))\n",
+           nbEchecs == 0 ? "OK" : "ECHEC",
+           nbTestsTotal - nbEchecs, nbTestsTotal, nbEchecs);
     return nbEchecs == 0 ? 0 : 1;
 }
