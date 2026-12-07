@@ -1338,27 +1338,12 @@ int verifierIntegriteBlockchain(const Blockchain *blockchain)
 /*
  * TODO Phase 5 — fonctionnalités supplémentaires restantes
  *
- * Déjà implémentées :
- * - Affichage complet de la blockchain et d'un bloc par index :
- *   afficherBlockchain(), afficherBloc().
- * - Recherche du propriétaire, liste des clés d'un utilisateur et état de
- *   révocation : rechercherProprietaireCle(), afficherClesUtilisateur(),
- *   cleEstRevoquee().
- * - Événements NCK/RCK/NSK/RSK : validerEvenementCle() vérifie maintenant
- *   les soumissions et les lots en attente, en tenant compte des événements
- *   précédents de la file.
- *
  * À faire :
- * 1. Recherche de date de création : implémenter
- *    obtenirDateCreationCle(const Blockchain *, const char *, const char *,
- *    time_t *). Transaction.timestamp existe déjà et est défini à la soumission;
- *    rechercher la déclaration NCK/NSK correspondante dans les blocs minés,
- *    retourner son timestamp et tester clé absente, révoquée et connue.
- * 2. Identité de l'émetteur (courriel et clés publiques) : ajouter les champs
+ * 1. Identité de l'émetteur (courriel et clés publiques) : ajouter les champs
  *    à Transaction, les copier/libérer avec les autres champs dynamiques,
  *    les inclure dans la sérialisation et le hash, les collecter à la création
  *    d'une demande et les afficher. Ajouter des tests de copie, hash et affichage.
- * 3. Ajouter des tests dédiés aux fonctionnalités supplémentaires déjà
+ * 2. Ajouter des tests dédiés aux fonctionnalités supplémentaires déjà
  *    implémentées et décider si elles doivent être accessibles depuis le menu
  *    interactif Phase 5.
  */
@@ -1367,8 +1352,9 @@ int verifierIntegriteBlockchain(const Blockchain *blockchain)
     int existe;
     int revoquee;
     int blocDeclaration;
-    char proprietaire[HASHLENGTH];
-} EtatCle;
+     time_t dateCreation;
+     char proprietaire[HASHLENGTH];
+ } EtatCle;
 
 static int codeEvenementCle(const char *typeTx)
 {
@@ -1440,13 +1426,15 @@ static int evenementCleValide(const EtatCle *etat, int code, const char *expedit
     return 0;
 }
 
-static void appliquerEvenementCle(EtatCle *etat, int code, const char *expediteur, int numeroBloc)
+static void appliquerEvenementCle(EtatCle *etat, int code, const char *expediteur,
+                                  int numeroBloc, time_t dateCreation)
 {
     if (evenementEstDeclarationCle(code))
     {
         etat->existe = 1;
         etat->revoquee = 0;
         etat->blocDeclaration = numeroBloc;
+        etat->dateCreation = dateCreation;
         snprintf(etat->proprietaire, sizeof(etat->proprietaire), "%.*s", HASHLENGTH - 1, expediteur);
     }
     else
@@ -1480,7 +1468,8 @@ static void rejouerEvenementsCle(const Blockchain *blockchain, const char *cle, 
                 continue;
 
             if (evenementCleValide(etat, code, (const char *)transaction->adSender))
-                appliquerEvenementCle(etat, code, (const char *)transaction->adSender, bloc->index);
+                appliquerEvenementCle(etat, code, (const char *)transaction->adSender,
+                                      bloc->index, transaction->timestamp);
         }
     }
 }
@@ -1695,6 +1684,27 @@ int cleEstRevoquee(const Blockchain *blockchain, const char *cle, const char *ty
     return 1;
 }
 
+int obtenirDateCreationCle(const Blockchain *blockchain, const char *cle,
+                           const char *typeCreation, time_t *dateCreation)
+{
+    EtatCle etat;
+    int famille = familleTypeCreation(typeCreation);
+
+    if (dateCreation == NULL)
+        return 0;
+
+    *dateCreation = (time_t)0;
+    if (blockchain == NULL || cle == NULL || cle[0] == '\0' || famille < 0)
+        return 0;
+
+    rejouerEvenementsCle(blockchain, cle, famille, &etat);
+    if (!etat.existe)
+        return 0;
+
+    *dateCreation = etat.dateCreation;
+    return 1;
+}
+
 int validerEvenementCle(const Blockchain *blockchain, const TransactionQueue *file,
                         size_t nombrePrecedentes, const Transaction *transaction)
 {
@@ -1734,7 +1744,8 @@ int validerEvenementCle(const Blockchain *blockchain, const TransactionQueue *fi
                                     (const char *)precedente->adSender))
                 return 0;
             appliquerEvenementCle(&etat, codePrecedent,
-                                  (const char *)precedente->adSender, -1);
+                                  (const char *)precedente->adSender, -1,
+                                  precedente->timestamp);
         }
 
         noeud = noeud->next;

@@ -746,6 +746,22 @@ static int testerTraitementEconomique(void)
                  PHASE5_MINER_REWARD);
     verifier("Blockchain economique valide", verifierIntegriteBlockchain(&blockchain));
 
+    time_t dateCreation = (time_t)-1;
+    verifier("Date de declaration connue retrouvee pour une cle revoquee",
+             obtenirDateCreationCle(&blockchain, "cle-valide", "NCK", &dateCreation) &&
+             dateCreation == (time_t)1000);
+    verifier("Date de declaration NSK retrouvee",
+             obtenirDateCreationCle(&blockchain, "cle-signature", "NSK", &dateCreation) &&
+             dateCreation == (time_t)1002);
+    dateCreation = (time_t)-1;
+    verifier("Date absente pour une cle inconnue",
+             !obtenirDateCreationCle(&blockchain, "cle-inconnue", "NCK", &dateCreation) &&
+             dateCreation == (time_t)0);
+    verifier("Type de declaration invalide refuse",
+             !obtenirDateCreationCle(&blockchain, "cle-valide", "RCK", &dateCreation));
+    verifier("Pointeur de date nul refuse",
+             !obtenirDateCreationCle(&blockchain, "cle-valide", "NCK", NULL));
+
     Transaction echecMinage;
     preparerTransaction(&echecMinage, 1007, "user3", "NCK", "cle-echec", 10);
     int ajoutEchecOK = soumettreTransaction(&blockchain, &registry, &file, &echecMinage);

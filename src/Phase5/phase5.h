@@ -336,6 +336,22 @@ int afficherClesUtilisateur(const Blockchain *blockchain, const char *utilisateu
 int cleEstRevoquee(const Blockchain *blockchain, const char *cle, const char *typeCreation, int *revoquee);
 
 /**
+ * @brief Retourne l'horodatage de la déclaration valide la plus récente d'une clef.
+ *
+ * Une clef révoquée reste présente dans l'historique : sa date de déclaration
+ * est donc retournée même si son état actuel est révoqué. Les événements en
+ * attente ne sont pas pris en compte.
+ *
+ * @param blockchain Blockchain à parcourir.
+ * @param cle Clef examinée (non vide).
+ * @param typeCreation "NCK" pour une clef de chiffrement, "NSK" pour une clef de signature.
+ * @param dateCreation Reçoit le timestamp de la déclaration.
+ * @return 1 si la clef a été déclarée, 0 si elle est inconnue ou si un paramètre est invalide.
+ */
+int obtenirDateCreationCle(const Blockchain *blockchain, const char *cle,
+                           const char *typeCreation, time_t *dateCreation);
+
+/**
  * @brief Vérifie qu'un événement de clef est cohérent avec l'historique miné et la file.
  *
  * Contrôle le type d'événement, la clef et l'émetteur non vides, puis :
