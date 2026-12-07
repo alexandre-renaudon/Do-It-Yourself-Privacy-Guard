@@ -3,6 +3,7 @@
 #include "../src/outils/utils.h"
 
 FILE* logfp ;
+static int nbEchecsTests;
 
 static void test_puissance_mod_n_gmp() 
 {
@@ -29,6 +30,7 @@ static void test_puissance_mod_n_gmp()
 
             printf("Attendu : %lu\n", attendu);
             gmp_printf("Obtenu : %Zd\n", resultat);
+            nbEchecsTests++;
         }
     }
 
@@ -64,6 +66,7 @@ static void test_chiffrement_dechiffrement_bloc(void)
         else
         {
             printf("[ECHEC] Bloc %d : valeur %u\n", i + 1, valeurs[i]);
+            nbEchecsTests++;
         }
     }
 }
@@ -90,6 +93,7 @@ static void tester_fichier(const uint8_t *donnees, size_t taille, int numero)
     if (!dechiffrage_bloc_fichier(fichierChiffre, fichierDechiffre, privKey))
     {
         printf("[ECHEC] Cas fichier %d : dechiffrement signale une erreur\n", numero);
+        nbEchecsTests++;
         remove(fichierOriginal);
         remove(fichierChiffre);
         remove(fichierDechiffre);
@@ -101,6 +105,7 @@ static void tester_fichier(const uint8_t *donnees, size_t taille, int numero)
     if (resultat == NULL)
     {
         printf("[ECHEC] Cas fichier %d : erreur malloc\n", numero);
+        nbEchecsTests++;
         return;
     }
 
@@ -117,6 +122,7 @@ static void tester_fichier(const uint8_t *donnees, size_t taille, int numero)
     else
     {
         printf("[ECHEC] Cas fichier %d : %zu octet(s)\n", numero, taille);
+        nbEchecsTests++;
     }
 
     free(resultat);
@@ -164,6 +170,7 @@ static void test_cle_publique_base64(void)
     else
     {
         printf("[ECHEC] Sauvegarde/chargement cle publique Base64\n");
+        nbEchecsTests++;
 
         printf("Originale : E=%lx N=%lx\n", cleOriginale.E, cleOriginale.N);
 
@@ -204,6 +211,7 @@ static void tester_conversion_base64(
     if (resultatBase64 == NULL)
     {
         printf("[ECHEC] Cas %d : erreur malloc\n", numero);
+        nbEchecsTests++;
         closeFile(f);
         return;
     }
@@ -225,6 +233,7 @@ static void tester_conversion_base64(
     else
     {
         printf("[ECHEC] Cas %d : Binaire -> Base64\n", numero);
+        nbEchecsTests++;
     }
 
     free(resultatBase64);
@@ -234,6 +243,7 @@ static void tester_conversion_base64(
     if (!conversion_base64_vers_binaire_chiffre(fichierBase64, fichierFinal))
     {
         printf("[ECHEC] Cas %d : Base64 -> Binaire signale une erreur\n", numero);
+        nbEchecsTests++;
         remove(fichierOriginal);
         remove(fichierBase64);
         remove(fichierFinal);
@@ -247,6 +257,7 @@ static void tester_conversion_base64(
     if (donneesFinales == NULL)
     {
         printf("[ECHEC] Cas %d : erreur malloc\n", numero);
+        nbEchecsTests++;
         closeFile(f);
         return;
     }
@@ -268,6 +279,7 @@ static void tester_conversion_base64(
     else
     {
         printf("[ECHEC] Cas %d : Base64 -> Binaire\n", numero);
+        nbEchecsTests++;
     }
 
     free(donneesFinales);
@@ -446,5 +458,8 @@ int main() {
     nbEchecs += test_entrees_invalides();
 
     closeFile(logfp);
+    nbEchecs += nbEchecsTests;
+    printf("\nBILAN GLOBAL PHASE 2 : %s (%d echec(s))\n",
+           nbEchecs == 0 ? "OK" : "ECHEC", nbEchecs);
     return nbEchecs == 0 ? 0 : 1;
 }

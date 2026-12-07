@@ -55,7 +55,7 @@ $(BINDIR)/main : $(OBJ_APP) | $(BINDIR)
 	$(CC) -o $@ $(OBJ_APP) -lgmp
 
 phase1 : $(OBJ_PHASE1) $(BINDIR) $(FILEDIR) $(LOGDIR)
-	$(CC) -o $(BINDIR)/phase1 $(OBJ_PHASE1)
+	$(CC) -o $(BINDIR)/phase1 $(OBJ_PHASE1) -lgmp
 	
 phase2 : $(OBJ_PHASE2) $(BINDIR) $(FILEDIR) $(LOGDIR)
 	$(CC) -o $(BINDIR)/phase2 $(OBJ_PHASE2) -lgmp

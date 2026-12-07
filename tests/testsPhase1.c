@@ -168,8 +168,10 @@ static void testMAXPRIME()
     }
 }
 
-static void testPhase10(keyPair_t *keyPair)
+static int testPhase10(keyPair_t *keyPair)
 {
+    int nbEchecs = 0;
+
     printf("\n========== TEST PHASE 1.0 ==========\n");
 
     genKeysRabin(&(keyPair->pubKey), &(keyPair->privKey), MAX_PRIME);
@@ -199,6 +201,7 @@ static void testPhase10(keyPair_t *keyPair)
     else
     {
         printf("[ECHEC] Sauvegarde / chargement des clés\n");
+        nbEchecs++;
     }
 
     /* ----- Plusieurs paires de clés ----- */
@@ -241,6 +244,7 @@ static void testPhase10(keyPair_t *keyPair)
     else
     {
         printf("[ECHEC] Plusieurs clés : %d erreurs\n", nbErreurs);
+        nbEchecs += nbErreurs;
     }
 
     /* ----- Exemple lisible sur un caractère ----- */
@@ -260,12 +264,13 @@ static void testPhase10(keyPair_t *keyPair)
     else
     {
         printf("[ECHEC] Test caractère\n");
+        nbEchecs++;
     }
 
-
+    return nbEchecs;
 }
 
-static void testPhase11(const keyPair_t *keyPair)
+static int testPhase11(const keyPair_t *keyPair)
 {
     printf("\n========== TEST PHASE 1.1 ==========\n\n");
 
@@ -316,9 +321,10 @@ static void testPhase11(const keyPair_t *keyPair)
 
     const size_t nbTestsTotal = nbTestsTexte + 1;
     printf( "BILAN PHASE 1.1 : %s (%zu/%zu tests réussis)\n", nbEchecs == 0 ? "OK" : "ECHEC", nbTestsTotal - (size_t)nbEchecs, nbTestsTotal);
+    return nbEchecs;
 }
 
-static void testPhase12(const keyPair_t *keyPair)
+static int testPhase12(const keyPair_t *keyPair)
 {
     printf("\n========== TEST PHASE 1.2 ==========\n\n");
 
@@ -350,9 +356,10 @@ static void testPhase12(const keyPair_t *keyPair)
 
     const int nbTests = 4;
     printf("BILAN PHASE 1.2 : %s (%d/%d tests réussis)\n", nbEchecs == 0 ? "OK" : "ECHEC", nbTests - nbEchecs, nbTests);
+    return nbEchecs;
 }
 
-static void testPhase13(rsaKey_t pubKey)
+static int testPhase13(rsaKey_t pubKey)
 {
     printf("\n========== TEST PHASE 1.3 ==========\n\n");
 
@@ -418,24 +425,28 @@ static void testPhase13(rsaKey_t pubKey)
 
     const int nbTests = 6;
     printf("BILAN PHASE 1.3 : %s (%d/%d tests réussis)\n", nbEchecs == 0 ? "OK" : "ECHEC", nbTests - nbEchecs, nbTests);
+    return nbEchecs;
 }
 
 int main(void)
 {
+    int nbEchecs = 0;
     srand((unsigned int)time(NULL));
 
     logfp = openFile("./logs/logfp.log","w");
 
     keyPair_t *keyPair = malloc(sizeof(keyPair_t));
 
-    testPhase10(keyPair);
+    nbEchecs += testPhase10(keyPair);
     testMAXPRIME();
-    testPhase11(keyPair);
-    testPhase12(keyPair);
-    testPhase13(keyPair->pubKey);
+    nbEchecs += testPhase11(keyPair);
+    nbEchecs += testPhase12(keyPair);
+    nbEchecs += testPhase13(keyPair->pubKey);
 
     free(keyPair);
     closeFile(logfp);
 
-    return 0;
+    printf("\nBILAN GLOBAL PHASE 1 : %s (%d echec(s))\n",
+           nbEchecs == 0 ? "OK" : "ECHEC", nbEchecs);
+    return nbEchecs == 0 ? 0 : 1;
 }
