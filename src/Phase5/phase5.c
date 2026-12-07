@@ -1428,12 +1428,13 @@ int verifierIntegriteBlockchain(const Blockchain *blockchain)
  * - Identité de l'émetteur (courriel et clés publiques) : saisie, copie,
  *   libération, sérialisation/hash et affichage des transactions.
  *
- * À faire :
- * 1. Ajouter des tests dédiés aux fonctions de consultation déjà implémentées
- *    (affichage blockchain/bloc, recherche propriétaire, liste des clés, état
- *    de révocation et date de création).
- * 2. Décider si les fonctions supplémentaires doivent être accessibles depuis
- *    le menu interactif Phase 5 et les intégrer si c'est souhaité.
+ * Tests dédiés des fonctions de consultation ajoutés dans testsPhase5.c :
+ * affichage blockchain/bloc, recherche de propriétaire, liste des clés, état
+ * de révocation, date de création et affichage de l'identité.
+ *
+ * À décider :
+ * - Rendre les fonctions supplémentaires accessibles depuis le menu interactif
+ *   Phase 5; les intégrer au menu si cela est souhaité.
  */
 typedef struct
 {

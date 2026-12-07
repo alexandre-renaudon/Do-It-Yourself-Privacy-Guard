@@ -21,6 +21,20 @@ static int verifier(const char *nom, int condition)
     return condition;
 }
 
+static int lireFlux(FILE *flux, char *tampon, size_t capacite)
+{
+    if (flux == NULL || tampon == NULL || capacite == 0 ||
+        fflush(flux) != 0 || fseek(flux, 0, SEEK_SET) != 0)
+        return 0;
+
+    size_t longueur = fread(tampon, 1, capacite - 1, flux);
+    if (ferror(flux))
+        return 0;
+
+    tampon[longueur] = '\0';
+    return 1;
+}
+
 /**
  * @brief Vérifie que le tableau reçu contient un hash hexadécimal SHA-256.
  * @param hash Hash à vérifier.
@@ -843,6 +857,181 @@ static int testerTraitementEconomique(void)
 }
 
 /**
+ * @brief Vérifie les fonctions de consultation de la blockchain et des clés.
+ * @return Nombre de tests réussis dans ce groupe.
+ */
+static int testerFonctionsConsultation(void)
+{
+    int okAvant = nbOK;
+    AccountRegistry registry = {0};
+    TransactionQueue file = {0};
+    Blockchain blockchain = {0};
+    initialiserFileTransactions(&file);
+
+    int initialisationOK = initialiserComptes(&registry) &&
+                           initialiserBlockchain(&blockchain, 0);
+    verifier("Initialisation des donnees de consultation", initialisationOK);
+    if (!initialisationOK)
+    {
+        detruireFileTransactions(&file);
+        detruireBlockchain(&blockchain);
+        return nbOK - okAvant;
+    }
+
+    Transaction transaction;
+    preparerTransaction(&transaction, 101, "user1", "NCK", "cle-consultation", 10);
+    int identiteOK = definirIdentiteEmetteur(&transaction, "user1@example.test",
+                                             "cle-publique-user1");
+    int soumissionsOK = identiteOK &&
+                        soumettreTransaction(&blockchain, &registry, &file, &transaction);
+    free(transaction.issuerEmail);
+    free(transaction.issuerPublicKeys);
+
+    preparerTransaction(&transaction, 102, "user1", "RCK", "cle-consultation", 10);
+    soumissionsOK = soumissionsOK &&
+                    soumettreTransaction(&blockchain, &registry, &file, &transaction);
+    preparerTransaction(&transaction, 103, "user1", "NCK", "cle-consultation", 10);
+    soumissionsOK = soumissionsOK &&
+                    soumettreTransaction(&blockchain, &registry, &file, &transaction);
+    preparerTransaction(&transaction, 104, "user2", "NSK", "cle-signature", 10);
+    soumissionsOK = soumissionsOK &&
+                    soumettreTransaction(&blockchain, &registry, &file, &transaction);
+    preparerTransaction(&transaction, 105, "user2", "NCK", "cle-revoquee", 10);
+    soumissionsOK = soumissionsOK &&
+                    soumettreTransaction(&blockchain, &registry, &file, &transaction);
+    verifier("Historique de consultation soumis", soumissionsOK && file.size == 5);
+
+    int premierBlocOK = soumissionsOK &&
+                        traiterTransactionsEnAttente(&blockchain, &file, &registry);
+    preparerTransaction(&transaction, 106, "user2", "RCK", "cle-revoquee", 10);
+    int revocationOK = premierBlocOK &&
+                       soumettreTransaction(&blockchain, &registry, &file, &transaction) &&
+                       traiterTransactionsEnAttente(&blockchain, &file, &registry);
+    verifier("Historique de consultation mine sur deux blocs",
+             revocationOK && blockchain.nbBlocks == 3 && file.size == 0);
+
+    char proprietaire[HASHLENGTH];
+    verifier("Recherche du proprietaire d'une cle active",
+             rechercherProprietaireCle(&blockchain, "cle-consultation", "NCK", proprietaire) &&
+             strcmp(proprietaire, "user1") == 0);
+    verifier("Recherche du proprietaire d'une cle de signature",
+             rechercherProprietaireCle(&blockchain, "cle-signature", "NSK", proprietaire) &&
+             strcmp(proprietaire, "user2") == 0);
+    memset(proprietaire, 'x', sizeof(proprietaire));
+    verifier("Cle inconnue sans proprietaire",
+             !rechercherProprietaireCle(&blockchain, "cle-inconnue", "NCK", proprietaire) &&
+             proprietaire[0] == '\0');
+    verifier("Cle revoquee sans proprietaire actif",
+             !rechercherProprietaireCle(&blockchain, "cle-revoquee", "NCK", proprietaire) &&
+             proprietaire[0] == '\0');
+    verifier("Type invalide refuse pour la recherche de proprietaire",
+             !rechercherProprietaireCle(&blockchain, "cle-consultation", "RCK", proprietaire));
+    verifier("Pointeur proprietaire nul refuse",
+             !rechercherProprietaireCle(&blockchain, "cle-consultation", "NCK", NULL));
+
+    int revoquee = -1;
+    verifier("Cle active signalee non revoquee",
+             cleEstRevoquee(&blockchain, "cle-consultation", "NCK", &revoquee) &&
+             revoquee == 0);
+    verifier("Cle revoquee signalee revoquee",
+             cleEstRevoquee(&blockchain, "cle-revoquee", "NCK", &revoquee) &&
+             revoquee == 1);
+    revoquee = -1;
+    verifier("Cle inconnue refusee et sortie reinitialisee",
+             !cleEstRevoquee(&blockchain, "cle-inconnue", "NCK", &revoquee) &&
+             revoquee == 0);
+    verifier("Type invalide refuse pour l'etat de revocation",
+             !cleEstRevoquee(&blockchain, "cle-consultation", "RCK", &revoquee));
+    verifier("Pointeur d'etat nul refuse",
+             !cleEstRevoquee(&blockchain, "cle-consultation", "NCK", NULL));
+
+    time_t dateCreation = (time_t)-1;
+    verifier("Date de la declaration la plus recente retournee",
+             obtenirDateCreationCle(&blockchain, "cle-consultation", "NCK", &dateCreation) &&
+             dateCreation == (time_t)103);
+    verifier("Date de declaration conservee apres revocation",
+             obtenirDateCreationCle(&blockchain, "cle-revoquee", "NCK", &dateCreation) &&
+             dateCreation == (time_t)105);
+    dateCreation = (time_t)-1;
+    verifier("Date d'une cle inconnue refusee",
+             !obtenirDateCreationCle(&blockchain, "cle-inconnue", "NCK", &dateCreation) &&
+             dateCreation == (time_t)0);
+    verifier("Pointeur de date nul refuse",
+             !obtenirDateCreationCle(&blockchain, "cle-consultation", "NCK", NULL));
+
+    FILE *sortieListe = tmpfile();
+    int listeOK = sortieListe != NULL &&
+                  afficherClesUtilisateur(&blockchain, "user2", sortieListe);
+    char listeCapturee[2048];
+    listeOK = listeOK && lireFlux(sortieListe, listeCapturee, sizeof(listeCapturee));
+    verifier("Liste des cles contient les cles valides et revoquees",
+             listeOK &&
+             strstr(listeCapturee, "cle-signature") != NULL &&
+             strstr(listeCapturee, "cle-revoquee") != NULL &&
+             strstr(listeCapturee, "REVOQUEE") != NULL &&
+             strstr(listeCapturee, "VALIDE") != NULL);
+    if (sortieListe != NULL)
+        fclose(sortieListe);
+
+    FILE *sortieSansCle = tmpfile();
+    int listeSansCleOK = sortieSansCle != NULL &&
+                         afficherClesUtilisateur(&blockchain, "user3", sortieSansCle);
+    char listeSansCleCapturee[256];
+    listeSansCleOK = listeSansCleOK &&
+                     lireFlux(sortieSansCle, listeSansCleCapturee, sizeof(listeSansCleCapturee));
+    verifier("Utilisateur sans cle signale sans erreur",
+             listeSansCleOK && strstr(listeSansCleCapturee, "Aucune clef") != NULL);
+    if (sortieSansCle != NULL)
+        fclose(sortieSansCle);
+
+    verifier("Liste de cles refuse les parametres invalides",
+             !afficherClesUtilisateur(&blockchain, NULL, stdout) &&
+             !afficherClesUtilisateur(&blockchain, "user2", NULL));
+
+    FILE *sortieBlockchain = tmpfile();
+    int affichageBlockchainOK = sortieBlockchain != NULL &&
+                                afficherBlockchain(&blockchain, sortieBlockchain);
+    char blockchainCapturee[8192];
+    affichageBlockchainOK = affichageBlockchainOK &&
+                            lireFlux(sortieBlockchain, blockchainCapturee,
+                                     sizeof(blockchainCapturee));
+    verifier("Affichage complet contient les blocs et l'identite emetteur",
+             affichageBlockchainOK &&
+             strstr(blockchainCapturee, "===== Bloc 0 =====") != NULL &&
+             strstr(blockchainCapturee, "===== Bloc 1 =====") != NULL &&
+             strstr(blockchainCapturee, "===== Bloc 2 =====") != NULL &&
+             strstr(blockchainCapturee, "user1@example.test") != NULL &&
+             strstr(blockchainCapturee, "cle-publique-user1") != NULL &&
+             strstr(blockchainCapturee, "NCK") != NULL);
+    if (sortieBlockchain != NULL)
+        fclose(sortieBlockchain);
+
+    FILE *sortieBloc = tmpfile();
+    int affichageBlocOK = sortieBloc != NULL &&
+                          afficherBloc(&blockchain, 2, sortieBloc);
+    char blocCapture[4096];
+    affichageBlocOK = affichageBlocOK &&
+                      lireFlux(sortieBloc, blocCapture, sizeof(blocCapture));
+    verifier("Affichage d'un bloc cible uniquement celui demande",
+             affichageBlocOK &&
+             strstr(blocCapture, "===== Bloc 2 =====") != NULL &&
+             strstr(blocCapture, "===== Bloc 1 =====") == NULL &&
+             strstr(blocCapture, "cle-revoquee") != NULL);
+    if (sortieBloc != NULL)
+        fclose(sortieBloc);
+
+    verifier("Affichage d'un bloc inexistant et parametres invalides refuses",
+             !afficherBloc(&blockchain, 99, stdout) &&
+             !afficherBloc(NULL, 0, stdout) &&
+             !afficherBlockchain(NULL, stdout) &&
+             !afficherBlockchain(&blockchain, NULL));
+
+    detruireFileTransactions(&file);
+    detruireBlockchain(&blockchain);
+    return nbOK - okAvant;
+}
+
+/**
  * @brief Vérifie la boucle Phase 5 sur une session utilisateur simulée.
  * @return Nombre de tests réussis dans ce groupe.
  */
@@ -924,6 +1113,7 @@ int main(void)
     int nbBlocs = testerCreationEtIntegriteBlocs();
     int nbComptes = testerComptesEtTokens();
     int nbEconomique = testerTraitementEconomique();
+    int nbConsultation = testerFonctionsConsultation();
     int nbBoucle = testerBouclePhase5();
 
     printf("\nBILAN PHASE 5 : %d/%d tests reussis\n", nbOK, nbTests);
@@ -934,6 +1124,7 @@ int main(void)
     printf("  Minage et blocs : %d tests reussis\n", nbBlocs);
     printf("  Comptes et tokens : %d tests reussis\n", nbComptes);
     printf("  Traitement economique : %d tests reussis\n", nbEconomique);
+    printf("  Fonctions de consultation : %d tests reussis\n", nbConsultation);
     printf("  Boucle Phase 5 : %d tests reussis\n", nbBoucle);
     return nbOK == nbTests ? 0 : 1;
 }
