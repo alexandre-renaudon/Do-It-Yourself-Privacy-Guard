@@ -267,5 +267,82 @@ int creerEtAjouterBloc(Blockchain *blockchain, TransactionQueue *file, const cha
  */
 int verifierIntegriteBlockchain(const Blockchain *blockchain);
 
+/**
+ * @brief Affiche toute la blockchain, bloc par bloc, avec leurs transactions.
+ *
+ * Pour chaque bloc : numéro, date (UTC), mineur, commentaire, nonce, hash précédent,
+ * racine de Merkle, hash du bloc, puis les champs principaux de ses transactions.
+ *
+ * @param blockchain Blockchain à afficher.
+ * @param sortie Flux d'affichage.
+ * @return 1 si l'affichage réussit, 0 si la blockchain est vide ou si un paramètre est invalide.
+ */
+int afficherBlockchain(const Blockchain *blockchain, FILE *sortie);
+
+/**
+ * @brief Affiche un seul bloc, recherché par son numéro (Block.index, 0 pour le genesis).
+ * @param blockchain Blockchain à consulter.
+ * @param numero Numéro du bloc.
+ * @param sortie Flux d'affichage.
+ * @return 1 si le bloc a été affiché, 0 s'il n'existe pas ou si un paramètre est invalide.
+ */
+int afficherBloc(const Blockchain *blockchain, int numero, FILE *sortie);
+
+/**
+ * @brief Cherche le propriétaire d'une clef en rejouant les événements minés dans l'ordre.
+ *
+ * Règles appliquées à chaque événement (voir validerEvenementCle) : une déclaration
+ * NCK ou NSK n'est valide que pour une clef inconnue ou pour son propriétaire, et une
+ * révocation RCK ou RSK que pour le propriétaire d'une clef non révoquée. NCK et RCK
+ * concernent les clefs de chiffrement, NSK et RSK les clefs de signature. Le
+ * propriétaire est l'émetteur de la déclaration valide la plus récente, tant que la
+ * clef n'a pas été révoquée.
+ *
+ * @param blockchain Blockchain à parcourir.
+ * @param cle Clef recherchée (non vide).
+ * @param typeCreation "NCK" pour une clef de chiffrement, "NSK" pour une clef de signature.
+ * @param proprietaire Reçoit l'identité du propriétaire (tableau de taille HASHLENGTH), vide en cas d'échec.
+ * @return 1 si une déclaration correspondante non révoquée est trouvée, 0 sinon (clef inconnue,
+ *         révoquée ou paramètres invalides).
+ */
+int rechercherProprietaireCle(const Blockchain *blockchain, const char *cle,
+                              const char *typeCreation, char proprietaire[HASHLENGTH]);
+
+/**
+ * @brief Affiche toutes les clefs d'un utilisateur avec leur type, leur bloc de déclaration et leur état.
+ *
+ * Les événements minés sont rejoués dans l'ordre avec les mêmes règles que
+ * rechercherProprietaireCle(). L'état final est VALIDE ou REVOQUEE.
+ *
+ * @param blockchain Blockchain à parcourir.
+ * @param utilisateur Identité de l'utilisateur (champ adSender).
+ * @param sortie Flux d'affichage.
+ * @return 1 si la recherche et l'affichage réussissent (même sans clef), 0 si un paramètre est invalide.
+ */
+int afficherClesUtilisateur(const Blockchain *blockchain, const char *utilisateur, FILE *sortie);
+
+/**
+ * @brief Indique si une clef est révoquée, d'après le dernier événement valide la concernant.
+ * @param blockchain Blockchain à parcourir.
+ * @param cle Clef examinée (non vide).
+ * @param typeCreation "NCK" pour une clef de chiffrement, "NSK" pour une clef de signature.
+ * @param revoquee Reçoit 1 si la clef est révoquée, 0 sinon.
+ * @return 1 si la clef existe dans le registre, 0 si elle est inconnue ou si un paramètre est invalide.
+ */
+int cleEstRevoquee(const Blockchain *blockchain, const char *cle, const char *typeCreation, int *revoquee);
+
+/**
+ * @brief Vérifie qu'un événement de clef (NCK, RCK, NSK ou RSK) est cohérent avec l'historique miné.
+ *
+ * Contrôle le type d'événement, la clef et l'émetteur non vides, puis :
+ * - déclaration : la clef doit être inconnue, ou déjà déclarée par le même émetteur ;
+ * - révocation : la clef doit exister, ne pas être déjà révoquée et appartenir à l'émetteur.
+ * Les transactions encore en file ne sont pas prises en compte.
+ *
+ * @param blockchain Blockchain à consulter.
+ * @param transaction Transaction à valider.
+ * @return 1 si l'événement est valide, 0 sinon.
+ */
+int validerEvenementCle(const Blockchain *blockchain, const Transaction *transaction);
 
 #endif
