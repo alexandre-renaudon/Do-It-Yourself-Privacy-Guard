@@ -1095,6 +1095,49 @@ static int testerBouclePhase5(void)
     fclose(entree);
     fclose(sortie);
     fclose(erreur);
+
+    entree = tmpfile();
+    sortie = tmpfile();
+    erreur = tmpfile();
+    if (entree == NULL || sortie == NULL || erreur == NULL)
+    {
+        verifier("Creation des flux de consultation interactive", 0);
+        if (entree != NULL)
+            fclose(entree);
+        if (sortie != NULL)
+            fclose(sortie);
+        if (erreur != NULL)
+            fclose(erreur);
+        return nbOK - okAvant;
+    }
+
+    preparationOK =
+        fputs("1\nuser1\n1\ncle-menu\nalice@example.test\ncle-signature-user1\n"
+              "2\n1\nuser1\n2\ncle-menu\nalice@example.test\ncle-signature-user1\n"
+              "2\n1\nuser2\n3\ncle-signature\nbob@example.test\ncle-signature-user2\n"
+              "2\n4\n1\n2\n1\n3\ncle-signature\n2\n"
+              "4\nuser1\n5\ncle-menu\n1\n6\ncle-menu\n1\n0\n0\n",
+             entree) >= 0 &&
+        fflush(entree) == 0;
+    rewind(entree);
+    int consultationOK = preparationOK && bouclePhase5(entree, sortie, erreur);
+    char sortieConsultation[16384];
+    consultationOK = consultationOK &&
+                     lireFlux(sortie, sortieConsultation, sizeof(sortieConsultation));
+    verifier("Le sous-menu de consultation expose toutes les consultations",
+             consultationOK &&
+             strstr(sortieConsultation, "Consultation du registre Phase 5") != NULL &&
+             strstr(sortieConsultation, "===== Bloc 0 =====") != NULL &&
+             strstr(sortieConsultation, "===== Bloc 1 =====") != NULL &&
+             strstr(sortieConsultation, "Proprietaire : user2") != NULL &&
+             strstr(sortieConsultation, "Clefs de user1") != NULL &&
+             strstr(sortieConsultation, "cle-menu") != NULL &&
+             strstr(sortieConsultation, "Etat de la cle : REVOQUEE") != NULL &&
+             strstr(sortieConsultation, "Date de creation :") != NULL);
+
+    fclose(entree);
+    fclose(sortie);
+    fclose(erreur);
     return nbOK - okAvant;
 }
 

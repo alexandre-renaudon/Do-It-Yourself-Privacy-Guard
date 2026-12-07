@@ -861,6 +861,152 @@ static void afficherEtatPhase5(const AccountRegistry *registry,
                 registry->accounts[i].user, registry->accounts[i].solde);
 }
 
+static void ecrireDateBlockchain(FILE *sortie, time_t date);
+
+static int lireTypeCle(FILE *entree, FILE *sortie, FILE *erreur, char typeCreation[4])
+{
+    char choix[16];
+
+    fprintf(sortie, "Type de cle : 1=NCK (chiffrement), 2=NSK (signature) : ");
+    int resultatLecture = lireLigne(entree, erreur, choix, sizeof(choix));
+    if (resultatLecture <= 0)
+        return resultatLecture;
+
+    if (strcmp(choix, "1") == 0)
+        snprintf(typeCreation, 4, "%s", "NCK");
+    else if (strcmp(choix, "2") == 0)
+        snprintf(typeCreation, 4, "%s", "NSK");
+    else
+    {
+        fprintf(erreur, "Type invalide; choisissez 1 ou 2.\n");
+        return -1;
+    }
+
+    return 1;
+}
+
+static int consulterPhase5(const Blockchain *blockchain,
+                           FILE *entree, FILE *sortie, FILE *erreur)
+{
+    while (1)
+    {
+        char choix[16];
+        fprintf(sortie,
+                "\n=== Consultation du registre Phase 5 ===\n"
+                "1. Afficher toute la blockchain\n"
+                "2. Afficher un bloc par numero\n"
+                "3. Rechercher le proprietaire d'une cle\n"
+                "4. Afficher les cles d'un utilisateur\n"
+                "5. Verifier si une cle est revoquee\n"
+                "6. Afficher la date de creation d'une cle\n"
+                "0. Retour au registre Phase 5\n"
+                "Choix : ");
+
+        int resultatLecture = lireLigne(entree, erreur, choix, sizeof(choix));
+        if (resultatLecture == 0)
+            return 0;
+        if (resultatLecture < 0)
+            continue;
+        if (strcmp(choix, "0") == 0)
+            return 1;
+
+        if (strcmp(choix, "1") == 0)
+        {
+            if (!afficherBlockchain(blockchain, sortie))
+                fprintf(erreur, "Impossible d'afficher la blockchain.\n");
+        }
+        else if (strcmp(choix, "2") == 0)
+        {
+            char numeroTexte[32];
+            char *fin;
+            fprintf(sortie, "Numero du bloc (genesis = 0) : ");
+            resultatLecture = lireLigne(entree, erreur, numeroTexte, sizeof(numeroTexte));
+            if (resultatLecture == 0)
+                return 0;
+            if (resultatLecture < 0)
+                continue;
+
+            long numero = strtol(numeroTexte, &fin, 10);
+            if (numeroTexte[0] == '\0' || *fin != '\0' || numero < 0 || numero > INT_MAX ||
+                !afficherBloc(blockchain, (int)numero, sortie))
+                fprintf(erreur, "Numero de bloc invalide ou bloc inexistant.\n");
+        }
+        else if (strcmp(choix, "3") == 0 ||
+                 strcmp(choix, "5") == 0 ||
+                 strcmp(choix, "6") == 0)
+        {
+            char cle[MAX_BUF];
+            char typeCreation[4];
+            char proprietaire[HASHLENGTH];
+            int revoquee;
+            time_t dateCreation;
+
+            fprintf(sortie, "Cle publique : ");
+            resultatLecture = lireLigne(entree, erreur, cle, sizeof(cle));
+            if (resultatLecture == 0)
+                return 0;
+            if (resultatLecture < 0)
+                continue;
+            if (cle[0] == '\0')
+            {
+                fprintf(erreur, "La cle ne peut pas etre vide.\n");
+                continue;
+            }
+
+            resultatLecture = lireTypeCle(entree, sortie, erreur, typeCreation);
+            if (resultatLecture == 0)
+                return 0;
+            if (resultatLecture < 0)
+                continue;
+
+            if (strcmp(choix, "3") == 0)
+            {
+                if (rechercherProprietaireCle(blockchain, cle, typeCreation, proprietaire))
+                    fprintf(sortie, "Proprietaire : %s\n", proprietaire);
+                else
+                    fprintf(sortie, "Aucun proprietaire actif trouve pour cette cle.\n");
+            }
+            else if (strcmp(choix, "5") == 0)
+            {
+                if (cleEstRevoquee(blockchain, cle, typeCreation, &revoquee))
+                    fprintf(sortie, "Etat de la cle : %s\n",
+                            revoquee ? "REVOQUEE" : "VALIDE");
+                else
+                    fprintf(sortie, "Cle inconnue dans la blockchain.\n");
+            }
+            else if (obtenirDateCreationCle(blockchain, cle, typeCreation, &dateCreation))
+            {
+                fprintf(sortie, "Date de creation : ");
+                ecrireDateBlockchain(sortie, dateCreation);
+                fprintf(sortie, "\n");
+            }
+            else
+            {
+                fprintf(sortie, "Cle inconnue dans la blockchain.\n");
+            }
+        }
+        else if (strcmp(choix, "4") == 0)
+        {
+            char utilisateur[MAX_STRING];
+            fprintf(sortie, "Utilisateur : ");
+            resultatLecture = lireLigne(entree, erreur, utilisateur, sizeof(utilisateur));
+            if (resultatLecture == 0)
+                return 0;
+            if (resultatLecture < 0)
+                continue;
+            if (!afficherClesUtilisateur(blockchain, utilisateur, sortie))
+                fprintf(erreur, "Impossible d'afficher les cles de cet utilisateur.\n");
+        }
+        else
+        {
+            fprintf(erreur, "Choix invalide; entrez une valeur de 0 a 6.\n");
+        }
+
+        if (ferror(sortie) || ferror(erreur))
+            return 0;
+    }
+}
+
 int bouclePhase5(FILE *entree, FILE *sortie, FILE *erreur)
 {
     if (entree == NULL || sortie == NULL || erreur == NULL)
@@ -890,6 +1036,7 @@ int bouclePhase5(FILE *entree, FILE *sortie, FILE *erreur)
                 "1. Nouvelle declaration/revocation de cle\n"
                 "2. Miner le prochain bloc (%zu transaction(s) en attente)\n"
                 "3. Afficher l'etat et les soldes\n"
+                "4. Consultation du registre\n"
                 "0. Quitter\n"
                 "Choix : ",
                 file.size);
@@ -1007,9 +1154,18 @@ int bouclePhase5(FILE *entree, FILE *sortie, FILE *erreur)
         {
             afficherEtatPhase5(&registry, &blockchain, &file, sortie);
         }
+        else if (strcmp(choix, "4") == 0)
+        {
+            if (!consulterPhase5(&blockchain, entree, sortie, erreur))
+            {
+                if (ferror(entree) || ferror(sortie) || ferror(erreur))
+                    succes = 0;
+                break;
+            }
+        }
         else
         {
-            fprintf(erreur, "Choix invalide; entrez 0, 1, 2 ou 3.\n");
+            fprintf(erreur, "Choix invalide; entrez 0, 1, 2, 3 ou 4.\n");
         }
 
         if (ferror(sortie) || ferror(erreur))
@@ -1417,25 +1573,6 @@ int verifierIntegriteBlockchain(const Blockchain *blockchain)
     return 1;
 }
 
-/*
- * TODO Phase 5 — fonctionnalités supplémentaires restantes
- *
- * Déjà implémentées :
- * - Affichage de la blockchain et d'un bloc, recherche du propriétaire, liste
- *   des clés, consultation de leur état de révocation et date de déclaration.
- * - Validation des événements NCK/RCK/NSK/RSK lors de la soumission et du
- *   minage, avec prise en compte des transactions précédentes en attente.
- * - Identité de l'émetteur (courriel et clés publiques) : saisie, copie,
- *   libération, sérialisation/hash et affichage des transactions.
- *
- * Tests dédiés des fonctions de consultation ajoutés dans testsPhase5.c :
- * affichage blockchain/bloc, recherche de propriétaire, liste des clés, état
- * de révocation, date de création et affichage de l'identité.
- *
- * À décider :
- * - Rendre les fonctions supplémentaires accessibles depuis le menu interactif
- *   Phase 5; les intégrer au menu si cela est souhaité.
- */
 typedef struct
 {
     int existe;

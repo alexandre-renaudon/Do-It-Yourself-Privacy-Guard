@@ -37,7 +37,7 @@ make
 
 Le programme principal propose un menu permettant de lancer l'interpréteur des phases 3–4 ou le registre de certification de la phase 5. Après avoir quitté l'un de ces modules, le menu principal est de nouveau affiché.
 
-Dans le registre de la phase 5, il est possible de soumettre une déclaration ou une révocation de clé, de miner les transactions en attente et de consulter les soldes. En quittant avec des transactions en attente, le programme demande s'il faut les miner ou confirmer leur abandon.
+Dans le registre de la phase 5, il est possible de soumettre une déclaration ou une révocation de clé, de miner les transactions en attente et de consulter les soldes. Le sous-menu « Consultation du registre » permet aussi d'afficher toute la blockchain ou un bloc, de rechercher le propriétaire d'une clé, de lister les clés d'un utilisateur, de vérifier une révocation et de consulter la date de création. En quittant avec des transactions en attente, le programme demande s'il faut les miner ou confirmer leur abandon.
 
 ### Compiler et lancer les tests de la phase 4
 
