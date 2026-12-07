@@ -1408,3 +1408,351 @@ int verifierIntegriteBlockchain(const Blockchain *blockchain)
  *    1 en cas de succès, 0 si les données sont invalides ou si une allocation
  *    échoue.
  */
+ typedef struct
+{
+    int existe;
+    int revoquee;
+    int blocDeclaration;
+    char proprietaire[HASHLENGTH];
+} EtatCle;
+
+static int codeEvenementCle(const char *typeTx)
+{
+    if (typeTx == NULL)
+        return 0;
+    if (strcmp(typeTx, "NCK") == 0)
+        return 1;
+    if (strcmp(typeTx, "RCK") == 0)
+        return 2;
+    if (strcmp(typeTx, "NSK") == 0)
+        return 3;
+    if (strcmp(typeTx, "RSK") == 0)
+        return 4;
+    return 0;
+}
+
+static int evenementEstDeclarationCle(int code)
+{
+    return code == 1 || code == 3;
+}
+
+static int evenementEstRevocationCle(int code)
+{
+    return code == 2 || code == 4;
+}
+
+static int familleEvenementCle(int code)
+{
+    return (code == 1 || code == 2) ? 0 : 1;
+}
+
+static int familleTypeCreation(const char *typeCreation)
+{
+    if (typeCreation == NULL)
+        return -1;
+    if (strcmp(typeCreation, "NCK") == 0)
+        return 0;
+    if (strcmp(typeCreation, "NSK") == 0)
+        return 1;
+    return -1;
+}
+
+static const char *libelleEvenementCle(int code)
+{
+    switch (code)
+    {
+    case 1:
+        return "diffusion d'une clef de chiffrement";
+    case 2:
+        return "revocation d'une clef de chiffrement";
+    case 3:
+        return "creation d'une clef de verification de signature";
+    case 4:
+        return "revocation d'une clef de verification de signature";
+    default:
+        return "evenement inconnu";
+    }
+}
+
+static int evenementCleValide(const EtatCle *etat, int code, const char *expediteur)
+{
+    int memeProprietaire = etat->existe &&
+                           strncmp(etat->proprietaire, expediteur, HASHLENGTH - 1) == 0;
+
+    if (evenementEstDeclarationCle(code))
+        return !etat->existe || memeProprietaire;
+    if (evenementEstRevocationCle(code))
+        return memeProprietaire && !etat->revoquee;
+    return 0;
+}
+
+static void appliquerEvenementCle(EtatCle *etat, int code, const char *expediteur, int numeroBloc)
+{
+    if (evenementEstDeclarationCle(code))
+    {
+        etat->existe = 1;
+        etat->revoquee = 0;
+        etat->blocDeclaration = numeroBloc;
+        snprintf(etat->proprietaire, sizeof(etat->proprietaire), "%.*s", HASHLENGTH - 1, expediteur);
+    }
+    else
+    {
+        etat->revoquee = 1;
+    }
+}
+
+static void rejouerEvenementsCle(const Blockchain *blockchain, const char *cle, int famille, EtatCle *etat)
+{
+    memset(etat, 0, sizeof(*etat));
+    etat->blocDeclaration = -1;
+
+    if (blockchain == NULL)
+        return;
+
+    for (const Slist *noeudBloc = blockchain->blocklist; noeudBloc != NULL; noeudBloc = noeudBloc->next)
+    {
+        const Block *bloc = noeudBloc->info;
+
+        if (bloc == NULL)
+            continue;
+
+        for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
+        {
+            const Transaction *transaction = noeud->info;
+            int code = (transaction != NULL) ? codeEvenementCle(transaction->typeTx) : 0;
+
+            if (code == 0 || familleEvenementCle(code) != famille ||
+                transaction->Key == NULL || strcmp(transaction->Key, cle) != 0)
+                continue;
+
+            if (evenementCleValide(etat, code, (const char *)transaction->adSender))
+                appliquerEvenementCle(etat, code, (const char *)transaction->adSender, bloc->index);
+        }
+    }
+}
+
+static const Transaction *premiereDeclarationCle(const Blockchain *blockchain, const char *cle, int famille)
+{
+    for (const Slist *noeudBloc = blockchain->blocklist; noeudBloc != NULL; noeudBloc = noeudBloc->next)
+    {
+        const Block *bloc = noeudBloc->info;
+
+        if (bloc == NULL)
+            continue;
+
+        for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
+        {
+            const Transaction *transaction = noeud->info;
+            int code = (transaction != NULL) ? codeEvenementCle(transaction->typeTx) : 0;
+
+            if (evenementEstDeclarationCle(code) && familleEvenementCle(code) == famille &&
+                transaction->Key != NULL && strcmp(transaction->Key, cle) == 0)
+                return transaction;
+        }
+    }
+
+    return NULL;
+}
+
+static void ecrireDateBlockchain(FILE *sortie, time_t date)
+{
+    char tampon[32];
+    struct tm *temps = gmtime(&date);
+
+    if (temps != NULL && strftime(tampon, sizeof(tampon), "%Y-%m-%d %H:%M:%S", temps) > 0)
+        fprintf(sortie, "%s UTC", tampon);
+    else
+        fprintf(sortie, "%lld", (long long)date);
+}
+
+static void ecrireTransactionBlockchain(FILE *sortie, const Transaction *transaction, int position)
+{
+    int code = codeEvenementCle(transaction->typeTx);
+
+    fprintf(sortie, "  Transaction %d\n", position);
+    fprintf(sortie, "    txid        : %.*s\n", HASHLENGTH - 1, (const char *)transaction->txid);
+    fprintf(sortie, "    Date        : ");
+    ecrireDateBlockchain(sortie, transaction->timestamp);
+    fprintf(sortie, "\n");
+    fprintf(sortie, "    De          : %.*s\n", HASHLENGTH - 1, (const char *)transaction->adSender);
+    fprintf(sortie, "    Vers        : %.*s\n", HASHLENGTH - 1, (const char *)transaction->adReceiver);
+    fprintf(sortie, "    Montant     : %ld token(s)\n", transaction->txAmount);
+
+    if (code != 0)
+        fprintf(sortie, "    Evenement   : %s (%s)\n", transaction->typeTx, libelleEvenementCle(code));
+    else
+        fprintf(sortie, "    Evenement   : %s\n", transaction->typeTx != NULL ? transaction->typeTx : "-");
+
+    fprintf(sortie, "    Clef        : %s\n", transaction->Key != NULL ? transaction->Key : "-");
+    fprintf(sortie, "    Signature   : %s\n", transaction->Signature != NULL ? transaction->Signature : "-");
+    fprintf(sortie, "    Commentaire : %.*s\n", MAX_STRING - 1, transaction->comment);
+}
+
+static void ecrireBlocBlockchain(FILE *sortie, const Block *bloc)
+{
+    int position = 1;
+
+    fprintf(sortie, "===== Bloc %d =====\n", bloc->index);
+    fprintf(sortie, "Date           : ");
+    ecrireDateBlockchain(sortie, bloc->timestamp);
+    fprintf(sortie, "\n");
+    fprintf(sortie, "Mineur         : %.*s\n", MAX_STRING - 1, bloc->minerName);
+    fprintf(sortie, "Commentaire    : %.*s\n", MAX_STRING - 1, bloc->comment);
+    fprintf(sortie, "Nonce          : %ld\n", bloc->nonce);
+    fprintf(sortie, "Hash precedent : %.*s\n", HASHLENGTH - 1, (const char *)bloc->previousHash);
+    fprintf(sortie, "Racine Merkle  : %.*s\n", HASHLENGTH - 1, (const char *)bloc->merkleTree);
+    fprintf(sortie, "Hash du bloc   : %.*s\n", HASHLENGTH - 1, (const char *)bloc->blockHash);
+    fprintf(sortie, "Transactions   : %d\n", bloc->nbTx);
+
+    for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
+    {
+        if (noeud->info != NULL)
+            ecrireTransactionBlockchain(sortie, noeud->info, position);
+        position++;
+    }
+}
+
+int afficherBlockchain(const Blockchain *blockchain, FILE *sortie)
+{
+    if (blockchain == NULL || sortie == NULL || blockchain->blocklist == NULL)
+        return 0;
+
+    fprintf(sortie, "Blockchain : %d bloc(s), difficulte %d\n\n", blockchain->nbBlocks, blockchain->difficulty);
+
+    for (const Slist *noeud = blockchain->blocklist; noeud != NULL; noeud = noeud->next)
+    {
+        if (noeud->info == NULL)
+            continue;
+
+        ecrireBlocBlockchain(sortie, noeud->info);
+        fprintf(sortie, "\n");
+    }
+
+    return 1;
+}
+
+int afficherBloc(const Blockchain *blockchain, int numero, FILE *sortie)
+{
+    if (blockchain == NULL || sortie == NULL)
+        return 0;
+
+    for (const Slist *noeud = blockchain->blocklist; noeud != NULL; noeud = noeud->next)
+    {
+        const Block *bloc = noeud->info;
+
+        if (bloc != NULL && bloc->index == numero)
+        {
+            ecrireBlocBlockchain(sortie, bloc);
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+int rechercherProprietaireCle(const Blockchain *blockchain, const char *cle,
+                              const char *typeCreation, char proprietaire[HASHLENGTH])
+{
+    EtatCle etat;
+    int famille = familleTypeCreation(typeCreation);
+
+    if (proprietaire == NULL)
+        return 0;
+
+    proprietaire[0] = '\0';
+
+    if (blockchain == NULL || cle == NULL || cle[0] == '\0' || famille < 0)
+        return 0;
+
+    rejouerEvenementsCle(blockchain, cle, famille, &etat);
+    if (!etat.existe || etat.revoquee)
+        return 0;
+
+    memcpy(proprietaire, etat.proprietaire, HASHLENGTH);
+    return 1;
+}
+
+int afficherClesUtilisateur(const Blockchain *blockchain, const char *utilisateur, FILE *sortie)
+{
+    int nbCles = 0;
+
+    if (blockchain == NULL || utilisateur == NULL || utilisateur[0] == '\0' || sortie == NULL)
+        return 0;
+
+    for (const Slist *noeudBloc = blockchain->blocklist; noeudBloc != NULL; noeudBloc = noeudBloc->next)
+    {
+        const Block *bloc = noeudBloc->info;
+
+        if (bloc == NULL)
+            continue;
+
+        for (const Slist *noeud = bloc->transactions; noeud != NULL; noeud = noeud->next)
+        {
+            const Transaction *transaction = noeud->info;
+            int code = (transaction != NULL) ? codeEvenementCle(transaction->typeTx) : 0;
+            EtatCle etat;
+            int famille;
+
+            if (!evenementEstDeclarationCle(code) || transaction->Key == NULL || transaction->Key[0] == '\0')
+                continue;
+
+            famille = familleEvenementCle(code);
+            if (premiereDeclarationCle(blockchain, transaction->Key, famille) != transaction)
+                continue;
+
+            rejouerEvenementsCle(blockchain, transaction->Key, famille, &etat);
+            if (!etat.existe || strncmp(etat.proprietaire, utilisateur, HASHLENGTH - 1) != 0)
+                continue;
+
+            if (nbCles == 0)
+                fprintf(sortie, "Clefs de %s :\n", utilisateur);
+
+            fprintf(sortie, "  - %s | %s | %s | bloc %d | %s\n", transaction->Key,
+                    famille == 0 ? "NCK" : "NSK", famille == 0 ? "chiffrement" : "signature",
+                    etat.blocDeclaration, etat.revoquee ? "REVOQUEE" : "VALIDE");
+            nbCles++;
+        }
+    }
+
+    if (nbCles == 0)
+        fprintf(sortie, "Aucune clef declaree par %s.\n", utilisateur);
+
+    return 1;
+}
+
+int cleEstRevoquee(const Blockchain *blockchain, const char *cle, const char *typeCreation, int *revoquee)
+{
+    EtatCle etat;
+    int famille = familleTypeCreation(typeCreation);
+
+    if (revoquee == NULL)
+        return 0;
+
+    *revoquee = 0;
+
+    if (blockchain == NULL || cle == NULL || cle[0] == '\0' || famille < 0)
+        return 0;
+
+    rejouerEvenementsCle(blockchain, cle, famille, &etat);
+    if (!etat.existe)
+        return 0;
+
+    *revoquee = etat.revoquee;
+    return 1;
+}
+
+int validerEvenementCle(const Blockchain *blockchain, const Transaction *transaction)
+{
+    EtatCle etat;
+    int code;
+
+    if (blockchain == NULL || transaction == NULL)
+        return 0;
+
+    code = codeEvenementCle(transaction->typeTx);
+    if (code == 0 || transaction->Key == NULL || transaction->Key[0] == '\0' || transaction->adSender[0] == '\0')
+        return 0;
+
+    rejouerEvenementsCle(blockchain, transaction->Key, familleEvenementCle(code), &etat);
+    return evenementCleValide(&etat, code, (const char *)transaction->adSender);
+}
