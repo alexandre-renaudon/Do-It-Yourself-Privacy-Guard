@@ -636,20 +636,30 @@ static int testerTraitementEconomique(void)
     Transaction transaction;
     preparerTransaction(&transaction, 1000, "user1", "NCK", "cle-valide", 10);
     verifier("Soumission valide debite le cout fixe",
-             soumettreTransaction(&registry, &file, &transaction) &&
+             soumettreTransaction(&blockchain, &registry, &file, &transaction) &&
              trouverCompte(&registry, "user1")->solde ==
                  PHASE5_INITIAL_USER_TOKENS - PHASE5_TRANSACTION_COST &&
              trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde ==
                  PHASE5_INITIAL_INSTITUTION_TOKENS + PHASE5_TRANSACTION_COST &&
              file.size == 1);
 
+    uint32_t soldeUser2AvantEvenements = trouverCompte(&registry, "user2")->solde;
+    Transaction invalide;
+    preparerTransaction(&invalide, 1001, "user2", "RCK", "cle-valide", 10);
+    verifier("Revocation en attente par un autre proprietaire refusee",
+             !soumettreTransaction(&blockchain, &registry, &file, &invalide) &&
+             trouverCompte(&registry, "user2")->solde == soldeUser2AvantEvenements &&
+             file.size == 1);
+
     static const char *autresEvenements[] = {"RCK", "NSK", "RSK"};
     int evenementsAcceptes = 1;
     for (size_t i = 0; i < sizeof(autresEvenements) / sizeof(autresEvenements[0]); i++)
     {
-        preparerTransaction(&transaction, (time_t)(1001 + i), "user2",
-                            autresEvenements[i], "cle-valide", PHASE5_TRANSACTION_COST);
-        if (!soumettreTransaction(&registry, &file, &transaction))
+        const char *emetteur = (i == 0) ? "user1" : "user2";
+        const char *cle = (i == 0) ? "cle-valide" : "cle-signature";
+        preparerTransaction(&transaction, (time_t)(1001 + i), emetteur,
+                            autresEvenements[i], cle, PHASE5_TRANSACTION_COST);
+        if (!soumettreTransaction(&blockchain, &registry, &file, &transaction))
             evenementsAcceptes = 0;
     }
     verifier("Les quatre evenements autorises sont acceptes",
@@ -657,29 +667,41 @@ static int testerTraitementEconomique(void)
 
     uint32_t soldeUser2 = trouverCompte(&registry, "user2")->solde;
     uint32_t soldeInstitution = trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde;
-    Transaction invalide;
+    preparerTransaction(&invalide, 1001, "user3", "RCK", "cle-inconnue", 10);
+    verifier("Revocation d'une cle inconnue refusee sans debit",
+             !soumettreTransaction(&blockchain, &registry, &file, &invalide) &&
+             trouverCompte(&registry, "user3")->solde == PHASE5_INITIAL_USER_TOKENS &&
+             file.size == 4);
+
+    uint32_t soldeUser1 = trouverCompte(&registry, "user1")->solde;
+    preparerTransaction(&invalide, 1001, "user1", "RCK", "cle-valide", 10);
+    verifier("Double revocation d'une cle en attente refusee",
+             !soumettreTransaction(&blockchain, &registry, &file, &invalide) &&
+             trouverCompte(&registry, "user1")->solde == soldeUser1 &&
+             file.size == 4);
+
     preparerTransaction(&invalide, 1001, "user2", "AUTRE", "cle", 10);
     verifier("Evenement non autorise refuse sans debit",
-             !soumettreTransaction(&registry, &file, &invalide) &&
+             !soumettreTransaction(&blockchain, &registry, &file, &invalide) &&
              trouverCompte(&registry, "user2")->solde == soldeUser2 &&
              trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde == soldeInstitution &&
              file.size == 4);
 
     preparerTransaction(&invalide, 1002, "user-inconnu", "RCK", "cle", 10);
-    verifier("Demandeur inconnu refuse", !soumettreTransaction(&registry, &file, &invalide));
+    verifier("Demandeur inconnu refuse", !soumettreTransaction(&blockchain, &registry, &file, &invalide));
     preparerTransaction(&invalide, 1003, "user2", "NSK", "cle", 9);
-    verifier("Montant different du cout refuse", !soumettreTransaction(&registry, &file, &invalide));
+    verifier("Montant different du cout refuse", !soumettreTransaction(&blockchain, &registry, &file, &invalide));
     preparerTransaction(&invalide, 1004, "user2", "RSK", "", 10);
-    verifier("Cle publique vide refuse", !soumettreTransaction(&registry, &file, &invalide));
+    verifier("Cle publique vide refuse", !soumettreTransaction(&blockchain, &registry, &file, &invalide));
     preparerTransaction(&invalide, 1005, "user2", "RCK", "cle", 10);
     snprintf((char *)invalide.adReceiver, sizeof(invalide.adReceiver), "%s", "user3");
     verifier("Destinataire autre que l'institution refuse",
-             !soumettreTransaction(&registry, &file, &invalide));
+             !soumettreTransaction(&blockchain, &registry, &file, &invalide));
 
     trouverCompte(&registry, "user2")->solde = PHASE5_TRANSACTION_COST - 1;
-    preparerTransaction(&invalide, 1006, "user2", "RCK", "cle", 10);
+    preparerTransaction(&invalide, 1006, "user2", "NCK", "cle-insuffisante", 10);
     verifier("Solde insuffisant refuse sans debit",
-             !soumettreTransaction(&registry, &file, &invalide) &&
+             !soumettreTransaction(&blockchain, &registry, &file, &invalide) &&
              trouverCompte(&registry, "user2")->solde == PHASE5_TRANSACTION_COST - 1 &&
              file.size == 4);
     trouverCompte(&registry, "user2")->solde = PHASE5_INITIAL_USER_TOKENS;
@@ -726,7 +748,7 @@ static int testerTraitementEconomique(void)
 
     Transaction echecMinage;
     preparerTransaction(&echecMinage, 1007, "user3", "NCK", "cle-echec", 10);
-    int ajoutEchecOK = soumettreTransaction(&registry, &file, &echecMinage);
+    int ajoutEchecOK = soumettreTransaction(&blockchain, &registry, &file, &echecMinage);
     uint32_t institutionApresDebit = trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde;
     uint32_t soldesAvantEchec[MAX_USERS];
     for (size_t i = 0; i < MAX_USERS; i++)
@@ -737,8 +759,8 @@ static int testerTraitementEconomique(void)
     }
     blocsAvantTraitement = blockchain.nbBlocks;
     Transaction *transactionEnFile = file.front->info;
-    strcpy(transactionEnFile->typeTx, "BAD");
-    verifier("Transaction devenue invalide refusee avant le minage",
+    strcpy(transactionEnFile->typeTx, "RCK");
+    verifier("Revocation invalide refusee avant le minage",
              !traiterTransactionsEnAttente(&blockchain, &file, &registry) &&
              file.size == 1 && blockchain.nbBlocks == blocsAvantTraitement &&
              trouverCompte(&registry, PHASE5_INSTITUTION_ACCOUNT)->solde ==

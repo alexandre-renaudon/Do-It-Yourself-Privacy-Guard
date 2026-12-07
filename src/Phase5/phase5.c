@@ -567,10 +567,13 @@ static int transactionUtilisateurValide(AccountRegistry *registry,
     return 0;
 }
 
-int soumettreTransaction(AccountRegistry *registry, TransactionQueue *file,
+int soumettreTransaction(const Blockchain *blockchain, AccountRegistry *registry,
+                         TransactionQueue *file,
                          const Transaction *transaction)
 {
-    if (file == NULL || !transactionUtilisateurValide(registry, transaction))
+    if (blockchain == NULL || file == NULL ||
+        !transactionUtilisateurValide(registry, transaction) ||
+        !validerEvenementCle(blockchain, file, file->size, transaction))
         return 0;
 
     Account *demandeur = trouverCompte(registry, (const char *)transaction->adSender);
@@ -608,7 +611,8 @@ int traiterTransactionsEnAttente(Blockchain *blockchain, TransactionQueue *file,
     for (size_t i = 0; i < nombre; i++)
     {
         if (noeud == NULL ||
-            !transactionUtilisateurValide(registry, noeud->info))
+            !transactionUtilisateurValide(registry, noeud->info) ||
+            !validerEvenementCle(blockchain, file, i, noeud->info))
             return 0;
         noeud = noeud->next;
     }
@@ -692,7 +696,8 @@ static int lireLigne(FILE *entree, FILE *erreur, char *tampon, size_t capacite)
     return 1;
 }
 
-static int creerDemandeDepuisEntree(AccountRegistry *registry, TransactionQueue *file,
+static int creerDemandeDepuisEntree(const Blockchain *blockchain,
+                                    AccountRegistry *registry, TransactionQueue *file,
                                     FILE *entree, FILE *sortie, FILE *erreur)
 {
     static const char *evenements[] = {"NCK", "RCK", "NSK", "RSK"};
@@ -760,7 +765,7 @@ static int creerDemandeDepuisEntree(AccountRegistry *registry, TransactionQueue 
         return 1;
     }
 
-    if (!soumettreTransaction(registry, file, &transaction))
+    if (!soumettreTransaction(blockchain, registry, file, &transaction))
     {
         fprintf(erreur, "Demande refusee : compte inconnu, solde insuffisant ou "
                         "parametres invalides. Aucun debit n'a ete effectue.\n");
@@ -898,7 +903,8 @@ int bouclePhase5(FILE *entree, FILE *sortie, FILE *erreur)
         }
         else if (strcmp(choix, "1") == 0)
         {
-            if (creerDemandeDepuisEntree(&registry, &file, entree, sortie, erreur) == 0)
+            if (creerDemandeDepuisEntree(&blockchain, &registry, &file,
+                                         entree, sortie, erreur) == 0)
             {
                 if (ferror(entree))
                     succes = 0;
@@ -1330,83 +1336,31 @@ int verifierIntegriteBlockchain(const Blockchain *blockchain)
 }
 
 /*
- * TODO Phase 5 — fonctionnalités supplémentaires du sujet
+ * TODO Phase 5 — fonctionnalités supplémentaires restantes
  *
- * Les sept fonctionnalités supplémentaires sont les suivantes. Les
- * événements NCK, RCK, NSK et RSK sont déjà acceptés et enregistrés dans les
- * transactions; leur validation par rapport à l'état antérieur d'une clé
- * reste à préciser et à implémenter si l'on souhaite compléter cette partie.
+ * Déjà implémentées :
+ * - Affichage complet de la blockchain et d'un bloc par index :
+ *   afficherBlockchain(), afficherBloc().
+ * - Recherche du propriétaire, liste des clés d'un utilisateur et état de
+ *   révocation : rechercherProprietaireCle(), afficherClesUtilisateur(),
+ *   cleEstRevoquee().
+ * - Événements NCK/RCK/NSK/RSK : validerEvenementCle() vérifie maintenant
+ *   les soumissions et les lots en attente, en tenant compte des événements
+ *   précédents de la file.
  *
- * Prototypes proposés (à ajouter à phase5.h lors de leur implémentation) :
- *
- * int afficherBlockchain(const Blockchain *blockchain, FILE *sortie);
- * int afficherBloc(const Blockchain *blockchain, int numero, FILE *sortie);
- * int rechercherProprietaireCle(const Blockchain *blockchain, const char *cle,
- *                                const char *typeCreation,
- *                                char proprietaire[HASHLENGTH]);
- * int afficherClesUtilisateur(const Blockchain *blockchain, const char *utilisateur,
- *                             FILE *sortie);
- * int cleEstRevoquee(const Blockchain *blockchain, const char *cle,
- *                    const char *typeCreation, int *revoquee);
- * int obtenirDateCreationCle(const Blockchain *blockchain, const char *cle,
- *                            const char *typeCreation, time_t *dateCreation);
- * int validerEvenementCle(const Blockchain *blockchain,
- *                         const Transaction *transaction);
- * int definirIdentiteEmetteur(Transaction *transaction, const char *courriel,
- *                             const char *clesPubliques);
- * int afficherIdentiteEmetteur(const Transaction *transaction, FILE *sortie);
- *
- * 1. Afficher la blockchain ou un bloc d'un numéro donné :
- *    parcourir blocklist dans l'ordre et afficher pour chaque bloc son index,
- *    son hash, le hash précédent, sa racine de Merkle, son horodatage, son
- *    mineur et le nombre de transactions. Pour un bloc isolé, rechercher par
- *    Block.index (genesis = 0). En affichage détaillé, lister aussi les
- *    transactions et leurs champs principaux. Retourner 1 si l'affichage
- *    réussit, 0 si les arguments ou le bloc demandé sont invalides.
- *
- * 2. Rechercher une clé et trouver son propriétaire :
- *    parcourir les transactions minées dans l'ordre chronologique, sélectionner
- *    les déclarations NCK ou NSK correspondant à la clé et au type demandé, et
- *    retourner le propriétaire associé à la déclaration la plus récente qui
- *    n'a pas été remplacée par une révocation ou une nouvelle déclaration.
- *    Retourner 1 si une déclaration correspondante est trouvée, 0 sinon.
- *
- * 3. Rechercher toutes les clés d'un utilisateur :
- *    rejouer ses événements minés dans l'ordre, retenir les clés déclarées
- *    (NCK/NSK) et leur état final après révocations (RCK/RSK), puis afficher
- *    les clés et leur état. Retourner 1 si la recherche/l'affichage réussit.
- *
- * 4. Savoir si une clé est révoquée :
- *    rejouer les événements minés concernant la clé et son type, puis exposer
- *    l'état du dernier événement valide via *revoquee. Retourner 1 si la clé
- *    existe dans le registre, 0 si elle est inconnue ou si les arguments sont
- *    invalides.
- *
- * 5. Connaître la date de création :
- *    Transaction possède déjà un champ time_t timestamp, renseigné avec
- *    time(NULL) lors de la soumission d'une demande. Les blocs et le genesis
- *    ont eux aussi un horodatage. Il n'est donc pas nécessaire d'ajouter un
- *    champ de date. Parcourir les transactions minées, retrouver la déclaration
- *    NCK ou NSK correspondant à la clé et copier son timestamp dans
- *    *dateCreation; éventuellement fournir aussi un affichage formaté avec
- *    localtime/strftime. La recherche doit ignorer les demandes encore en file,
- *    car elles ne sont pas encore inscrites dans la blockchain. Retourner 1 si
- *    une déclaration est trouvée, 0 sinon.
- *
- * 6. Gérer les événements de clés :
- *    les codes NCK/RCK/NSK/RSK et leur enregistrement sont déjà pris en charge.
- *    Compléter validerEvenementCle pour vérifier le type, la clé et la cohérence
- *    de l'événement avec l'historique miné (par exemple, ne pas révoquer une
- *    clé inconnue ou déjà révoquée). L'appeler lors de la validation des
- *    transactions avant leur mise en file et avant le minage.
- *
- * 7. Enregistrer et afficher l'identité de l'émetteur (courriel et clés
- *    publiques) :
- *    ajouter ces champs à Transaction, puis adapter la copie et la libération
- *    des transactions ainsi que leur sérialisation/hash. definirIdentiteEmetteur
- *    valide et copie les champs; afficherIdentiteEmetteur les présente. Retourner
- *    1 en cas de succès, 0 si les données sont invalides ou si une allocation
- *    échoue.
+ * À faire :
+ * 1. Recherche de date de création : implémenter
+ *    obtenirDateCreationCle(const Blockchain *, const char *, const char *,
+ *    time_t *). Transaction.timestamp existe déjà et est défini à la soumission;
+ *    rechercher la déclaration NCK/NSK correspondante dans les blocs minés,
+ *    retourner son timestamp et tester clé absente, révoquée et connue.
+ * 2. Identité de l'émetteur (courriel et clés publiques) : ajouter les champs
+ *    à Transaction, les copier/libérer avec les autres champs dynamiques,
+ *    les inclure dans la sérialisation et le hash, les collecter à la création
+ *    d'une demande et les afficher. Ajouter des tests de copie, hash et affichage.
+ * 3. Ajouter des tests dédiés aux fonctionnalités supplémentaires déjà
+ *    implémentées et décider si elles doivent être accessibles depuis le menu
+ *    interactif Phase 5.
  */
  typedef struct
 {
@@ -1741,18 +1695,50 @@ int cleEstRevoquee(const Blockchain *blockchain, const char *cle, const char *ty
     return 1;
 }
 
-int validerEvenementCle(const Blockchain *blockchain, const Transaction *transaction)
+int validerEvenementCle(const Blockchain *blockchain, const TransactionQueue *file,
+                        size_t nombrePrecedentes, const Transaction *transaction)
 {
     EtatCle etat;
     int code;
+    int famille;
+    const Slist *noeud;
 
-    if (blockchain == NULL || transaction == NULL)
+    if (blockchain == NULL || file == NULL || transaction == NULL)
         return 0;
 
     code = codeEvenementCle(transaction->typeTx);
-    if (code == 0 || transaction->Key == NULL || transaction->Key[0] == '\0' || transaction->adSender[0] == '\0')
+    if (code == 0 || transaction->Key == NULL || transaction->Key[0] == '\0' ||
+        memchr(transaction->adSender, '\0', sizeof(transaction->adSender)) == NULL ||
+        transaction->adSender[0] == '\0' || nombrePrecedentes > file->size)
         return 0;
 
-    rejouerEvenementsCle(blockchain, transaction->Key, familleEvenementCle(code), &etat);
+    famille = familleEvenementCle(code);
+    rejouerEvenementsCle(blockchain, transaction->Key, famille, &etat);
+
+    noeud = file->front;
+    for (size_t i = 0; i < nombrePrecedentes; i++)
+    {
+        if (noeud == NULL || noeud->info == NULL)
+            return 0;
+
+        const Transaction *precedente = noeud->info;
+        int codePrecedent = codeEvenementCle(precedente->typeTx);
+        if (codePrecedent != 0 &&
+            familleEvenementCle(codePrecedent) == famille &&
+            precedente->Key != NULL &&
+            strcmp(precedente->Key, transaction->Key) == 0)
+        {
+            if (memchr(precedente->adSender, '\0', sizeof(precedente->adSender)) == NULL ||
+                precedente->adSender[0] == '\0' ||
+                !evenementCleValide(&etat, codePrecedent,
+                                    (const char *)precedente->adSender))
+                return 0;
+            appliquerEvenementCle(&etat, codePrecedent,
+                                  (const char *)precedente->adSender, -1);
+        }
+
+        noeud = noeud->next;
+    }
+
     return evenementCleValide(&etat, code, (const char *)transaction->adSender);
 }

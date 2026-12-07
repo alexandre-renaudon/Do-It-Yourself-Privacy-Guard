@@ -140,17 +140,21 @@ int ajouterTransactionFile(TransactionQueue *file, const Transaction *transactio
 /**
  * @brief Valide et met en file une demande en débitant son coût à l'utilisateur.
  *
- * Seuls les événements NCK, RCK, NSK et RSK sont acceptés. Le demandeur doit
- * être un utilisateur du registre, le destinataire l'institution, la clé
- * publique non vide et le montant égal à PHASE5_TRANSACTION_COST. Le débit
- * est transféré à l'institution et annulé si l'ajout à la file échoue.
+ * Les événements NCK, RCK, NSK et RSK sont acceptés seulement s'ils sont
+ * cohérents avec les clés déjà minées et les événements antérieurs en attente.
+ * Le demandeur doit être un utilisateur du registre, le destinataire
+ * l'institution, la clé publique non vide et le montant égal à
+ * PHASE5_TRANSACTION_COST. Le débit est transféré à l'institution et annulé si
+ * l'ajout à la file échoue.
  *
+ * @param blockchain Blockchain contenant l'historique miné.
  * @param registry Registre des comptes.
  * @param file File des transactions en attente.
  * @param transaction Demande à valider, copier et mettre en file.
  * @return 1 si la demande est acceptée et débitée, 0 sinon.
  */
-int soumettreTransaction(AccountRegistry *registry, TransactionQueue *file,
+int soumettreTransaction(const Blockchain *blockchain, AccountRegistry *registry,
+                         TransactionQueue *file,
                          const Transaction *transaction);
 
 /**
@@ -332,17 +336,22 @@ int afficherClesUtilisateur(const Blockchain *blockchain, const char *utilisateu
 int cleEstRevoquee(const Blockchain *blockchain, const char *cle, const char *typeCreation, int *revoquee);
 
 /**
- * @brief Vérifie qu'un événement de clef (NCK, RCK, NSK ou RSK) est cohérent avec l'historique miné.
+ * @brief Vérifie qu'un événement de clef est cohérent avec l'historique miné et la file.
  *
  * Contrôle le type d'événement, la clef et l'émetteur non vides, puis :
  * - déclaration : la clef doit être inconnue, ou déjà déclarée par le même émetteur ;
  * - révocation : la clef doit exister, ne pas être déjà révoquée et appartenir à l'émetteur.
- * Les transactions encore en file ne sont pas prises en compte.
+ * Les nombrePrecedentes premières transactions de la file sont rejouées avant
+ * la validation, ce qui permet de contrôler correctement les lots et événements
+ * successifs portant sur la même clef.
  *
  * @param blockchain Blockchain à consulter.
+ * @param file File des transactions en attente.
+ * @param nombrePrecedentes Nombre de transactions précédentes à rejouer.
  * @param transaction Transaction à valider.
  * @return 1 si l'événement est valide, 0 sinon.
  */
-int validerEvenementCle(const Blockchain *blockchain, const Transaction *transaction);
+int validerEvenementCle(const Blockchain *blockchain, const TransactionQueue *file,
+                        size_t nombrePrecedentes, const Transaction *transaction);
 
 #endif
