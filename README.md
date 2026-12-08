@@ -2,7 +2,7 @@
 
 ## Equipe 1
 
-**Noms:** GAUTHIER - OUMAR BERDIJI - RENAUDON
+**Noms:** GAUTHIER Pierre - OUMAR BERDIJI Abnatta - RENAUDON Alexandre
 
 ## Guide de démarrage rapide
 
