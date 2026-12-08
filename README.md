@@ -126,6 +126,8 @@ Le code fourni (rsa_tools.c, bezout.c, other_base64.c et le header rsa_common_he
 - chiffrerFichier lit un fichier octet par octet, chiffre chaque octet et écrit le résultat sur 8 octets (un uint64_t) dans le fichier de sortie. dechiffrerFichier fait l'opération inverse. Le fichier chiffré est donc 8 fois plus gros que l'original.
 - fichierVersBase64 et base64VersFichier convertissent un fichier en Base64 et inversement, à l'aide de base64_encode et base64_decode.
 
+**Précision sur le format de `chiffrerTableau` :** le message en clair est bien un tableau d'octets (`uint8_t`), mais le résultat chiffré est un tableau de `uint64_t`. En effet, RSA calcule `c = m^E mod N` et le résultat peut être supérieur à 255 : un octet ne suffirait donc pas à le représenter sans perte. `dechiffrerTableau` reprend ces valeurs `uint64_t` et restitue les octets d'origine dans un tableau `uint8_t`. Le type de sortie diffère ainsi du format d'octets mentionné dans la formulation du sujet, afin de conserver intégralement les valeurs chiffrées.
+
 Les fonctions d'ouverture et de fermeture de fichiers (openFile et closeFile, dans utils.c) sont utilisées partout et arrêtent le programme avec un message d'erreur si un fichier ne peut pas être ouvert.
 
 
@@ -166,6 +168,7 @@ Les clés étant aléatoires, d'autres lancements donnent des valeurs proches : 
 Interprétation : il n'y a aucun échec jusqu'à 70000, puis le nombre d'échecs augmente vite avec MAXPRIME. Cela vient d'un dépassement de capacité dans le calcul de puissance_mod_n, qui calcule (a * a) % n avec des entiers de 64 bits : le produit atteint presque N au carré. Dès que N dépasse environ 2^32 (4,29 milliards), ce produit dépasse 2^64 et le résultat est faux. Comme N = p * q, on est certain que N reste inférieur à 2^32 quand p et q sont tous les deux inférieurs à 2^16 = 65536.
 
 Cette explication est cohérente avec les mesures. Si p et q sont tirés au hasard sous une borne MAXPRIME, la proportion de paires dont le produit dépasse 2^32 est d'environ 1 % pour 70000, 6 % pour 80000, 21 % pour 100000 et 49 % pour 150000, ce qui correspond bien aux 0, 5, 22 et 48 échecs observés. Le zéro obtenu à 70000 n'est donc pas une garantie : avec seulement 100 essais, on peut ne pas voir un taux d'erreur d'environ 1 %.
+(Chiffres maintenant obsolètes ^^^)
 
 Conclusion : une borne de 65535 garantit que le module reste inférieur à 2^32 si les nombres premiers générés restent strictement inférieurs à cette borne. Au-delà, des échecs apparaissent (observés à partir de 80000). Les tests fonctionnels utilisent la borne conservatrice de 10000, largement dans la zone sûre, avec un module N d'environ 10^8 au plus. Cette limite est propre aux opérations classiques de la phase 1 ; les chemins utilisant GMP peuvent utiliser la constante globale `MAX_PRIME`.
 
