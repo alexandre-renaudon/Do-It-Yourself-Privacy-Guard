@@ -27,7 +27,7 @@ int premier (uint64_t n) {
 
   if (n % 2 == 0)
     return (n == 2);
-  for (d = 3; d * d <= n; d = d + 2)
+  for (d = 3; d <= n / d; d = d + 2)
     if (n % d == 0)
       return 0;
   return 1;
@@ -129,19 +129,27 @@ int rabin (uint64_t a, uint64_t n) {
 }
 
 int64_t genereUintRabin(uint64_t max,int *cpt){
-  /// \brief fournit un nombre premier vérifié avec le test de rabin
+  /// \brief fournit un nombre premier exact inférieur à max
   /// \returns le nombre premier < max
   uint64_t num;
   *cpt=1;
-  int a=2;
-  do{
-    num = random_uint(17,max);
-  } while (num%2!=1);
-  while (!rabin(a,num) && num<max){
-    (*cpt)++;
-    num=num+2;
+  for (;;) {
+    do {
+      num = random_uint(17,max);
+    } while (num%2!=1);
+
+    while (num < max && !premier(num)){
+      (*cpt)++;
+      if (max - num <= 2) {
+        num = max;
+        break;
+      }
+      num=num+2;
+    }
+
+    if (num < max)
+      return num;
   }
-  return num;
 }
 
 uint64_t pgcdFast(uint64_t a,uint64_t b){
@@ -205,9 +213,10 @@ void genKeysRabin(rsaKey_t *pubKey,rsaKey_t *privKey,uint64_t max_prime){
 fprintf(logfp,">>>Max=%lu\n",max_prime);
   int cpt1,cpt2;
   uint64_t num1 = genereUintRabin(max_prime,&cpt1);
-  uint64_t num2 = genereUintRabin(max_prime,&cpt2);
-
-  assert(num1 != num2);
+  uint64_t num2;
+  do {
+    num2 = genereUintRabin(max_prime,&cpt2);
+  } while (num1 == num2);
 
   uint64_t N = num1*num2;
   uint64_t M = (num1-1)*(num2-1); //indicatrice d'Euler
@@ -284,7 +293,7 @@ void genKeysRabin_GMP(rsaKey_t *pubKey,rsaKey_t *privKey,uint64_t max_prime){
         num1 = genereUintRabin(max_prime,&cpt1);
         num2 = genereUintRabin(max_prime,&cpt2);
         N = num1*num2;
-    } while (N <= UINT32_MAX);
+    } while (N <= UINT32_MAX || num1 == num2);
 
     assert(num1 != num2);
 

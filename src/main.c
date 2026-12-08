@@ -84,7 +84,15 @@ static int executerTest(int phase, ModeExecutionTests mode)
     {
         if (mode == MODE_NOUVEAU_TERMINAL)
         {
-            char *arguments[] = {"x-terminal-emulator", "-e", (char *)chemin, NULL};
+            static char commandeTerminal[] =
+                "\"$1\"; statut=$?; "
+                "printf '\\nCode de sortie des tests : %d\\n' \"$statut\"; "
+                "printf 'Appuyez sur Entree pour fermer ce terminal...'; "
+                "IFS= read -r confirmation; exit \"$statut\"";
+            char *arguments[] = {
+                "x-terminal-emulator", "-e", "sh", "-c",
+                commandeTerminal, "tests-phase", (char *)chemin, NULL
+            };
             execvp(arguments[0], arguments);
         }
         else

@@ -126,6 +126,29 @@ static int testerBase64AllerRetour(const char *nomTest, const void *donnees, siz
     return 0;
 }
 
+static int premierPourTest(uint64_t nombre)
+{
+    if (nombre < 2)
+    {
+        return 0;
+    }
+
+    if (nombre % 2 == 0)
+    {
+        return nombre == 2;
+    }
+
+    for (uint64_t diviseur = 3; diviseur <= nombre / diviseur; diviseur += 2)
+    {
+        if (nombre % diviseur == 0)
+        {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
 static void testMAXPRIME()
 {
     uint64_t valeursMax[] = {
@@ -211,12 +234,34 @@ static int testPhase10(keyPair_t *keyPair)
 
     const int nbPaires = 10;
     int nbErreurs = 0;
+    int nbPairesFacteursInvalides = 0;
 
     for (int i = 0; i < nbPaires; i++)
     {
         rsaKey_t pubTest;
         rsaKey_t priTest;
         genKeysRabin(&pubTest, &priTest, MAX_PRIME_PHASE1);
+
+        uint64_t facteur = 17;
+        while (facteur <= pubTest.N / facteur && pubTest.N % facteur != 0)
+        {
+            facteur += 2;
+        }
+
+        if (facteur > pubTest.N / facteur)
+        {
+            nbPairesFacteursInvalides++;
+        }
+        else
+        {
+            uint64_t autreFacteur = pubTest.N / facteur;
+            if (facteur == autreFacteur ||
+                !premierPourTest(facteur) ||
+                !premierPourTest(autreFacteur))
+            {
+                nbPairesFacteursInvalides++;
+            }
+        }
 
         for (int valeur = 0; valeur <= 255; valeur++)
         {
@@ -234,6 +279,16 @@ static int testPhase10(keyPair_t *keyPair)
                     (unsigned int)resultat);
             }
         }
+    }
+
+    if (nbPairesFacteursInvalides == 0)
+    {
+        printf("[OK] Les %d paires utilisent deux facteurs premiers distincts\n", nbPaires);
+    }
+    else
+    {
+        printf("[ECHEC] %d paires ont des facteurs RSA invalides\n", nbPairesFacteursInvalides);
+        nbEchecs++;
     }
 
     if (nbErreurs == 0)
@@ -433,7 +488,7 @@ static int testPhase13(rsaKey_t pubKey)
 int main(void)
 {
     int nbEchecs = 0;
-    const int nbTestsTotal = 2562 + 7 + 4 + 6;
+    const int nbTestsTotal = 2562 + 1 + 7 + 4 + 6;
     srand((unsigned int)time(NULL));
 
     logfp = openFile("./logs/logfp.log","w");

@@ -13,13 +13,13 @@ Toutes les commandes sont à lancer depuis la racine du dépôt. Le Makefile cr�
 | Compiler l'application et tous les exécutables de test | `make all` | `bin/main` et les bancs de test de toutes les phases sont prêts |
 | Compiler une phase et les exécutables nécessaires à ses tests | `make phaseX` (par exemple `make phase3`) | Les exécutables concernés sont placés dans `bin/` |
 | Lancer le menu principal | `./bin/main` | Choix entre l'interpréteur, le registre Phase 5 et les tests |
-| Exécuter les tests d'une phase ou toutes les suites | Depuis le menu principal, choisir `3. Tests des phases` | Le sous-menu lance la phase choisie, toutes les phases à la suite ou revient au menu précédent |
+| Exécuter les tests d'une phase ou toutes les phases | Depuis le menu principal, choisir `3. Tests des phases` | Le sous-menu lance les tests de la phase choisie, ceux de toutes les phases ou revient au menu précédent |
 
-`make all` et `make phaseX` **compilent sans exécuter les tests**. Le programme principal et tous les exécutables sont placés dans `bin/`. Après `make all`, lancer `./bin/main`, puis sélectionner « Tests des phases » pour exécuter une suite ou toutes les suites dans l'ordre.
+`make all` et `make phaseX` **compilent sans exécuter les tests**. Le programme principal et tous les exécutables sont placés dans `bin/`. Après `make all`, lancer `./bin/main`, puis sélectionner « Tests des phases » pour exécuter les tests d'une phase ou ceux de toutes les phases dans l'ordre.
 
-Par défaut, les tests s'exécutent dans le terminal courant. Il est également possible de demander un nouveau terminal par phase ; cette option utilise `x-terminal-emulator` et nécessite un environnement de bureau Linux où un terminal graphique peut être ouvert. Les suites sont lancées l'une après l'autre, et le menu principal attend que chaque test soit terminé.
+Par défaut, les tests s'exécutent dans le terminal courant. Il est également possible de demander un nouveau terminal par phase ; cette option utilise `x-terminal-emulator` et nécessite un environnement de bureau Linux où un terminal graphique peut être ouvert. Dans ce mode, chaque terminal reste ouvert à la fin des tests et affiche leur code de sortie. Appuyer sur Entrée dans ce terminal le ferme et permet, lors du lancement des tests de toutes les phases, d'ouvrir le terminal suivant.
 
-Chaque suite se termine par une ligne normalisée, par exemple `BILAN_PHASE phase=3 status=OK passed=82 failed=0 total=82 exit_code=0`. Cette ligne ASCII fournit les mêmes champs pour les cinq phases et peut être extraite par un script.
+Les tests de chaque phase se terminent par une ligne normalisée, par exemple `BILAN_PHASE phase=3 status=OK passed=82 failed=0 total=82 exit_code=0`. Cette ligne ASCII fournit les mêmes champs pour les cinq phases et peut être extraite par un script.
 
 Les tests peuvent aussi être lancés directement depuis un terminal :
 
@@ -51,7 +51,7 @@ Les phases 1 et 2 n'ont pas de programme interactif autonome : `bin/phase1` et `
 
 - **Interpréteur des phases 3–4 :** menu principal → `1`; saisir `quit` pour revenir au menu principal.
 - **Registre Phase 5 :** menu principal → `2`; choisir `0` dans le menu du registre pour revenir au menu principal. Son sous-menu de consultation s'ouvre par `4`; choisir `0` pour revenir au menu du registre.
-- **Tests :** menu principal → `3`; choisir une phase (`1` à `5`) ou toutes les suites (`6`), puis le mode d'exécution. Choisir `0` dans le sous-menu pour revenir au menu principal.
+- **Tests :** menu principal → `3`; choisir une phase (`1` à `5`) ou les tests de toutes les phases (`6`), puis le mode d'exécution. Choisir `0` dans le sous-menu pour revenir au menu principal.
 
 ### Phase 5 : registre de certification
 
@@ -81,7 +81,7 @@ Si des transactions sont en attente au moment de quitter le registre, choisir `1
 
 La boucle initialise les comptes `user1` à `user5` avec 100 tokens chacun et le compte `institution` avec 1000 tokens. Une demande de déclaration ou de révocation est envoyée à l'institution, coûte 10 tokens et est mise en file. Le minage traite au plus `MAXTX` demandes par bloc et verse 2 tokens au mineur choisi parmi les utilisateurs. Les demandes acceptées portent les codes `NCK`, `RCK`, `NSK` et `RSK`; l'émetteur fournit aussi son courriel et ses clés publiques, enregistrés dans la transaction.
 
-Pour préparer uniquement la phase 5, lancer `make phase5`. Pour exécuter sa suite de tests, lancer `./bin/phase5` ou la sélectionner dans le sous-menu de `./bin/main`.
+Pour préparer uniquement la phase 5, lancer `make phase5`. Pour exécuter ses tests, lancer `./bin/phase5` ou les sélectionner dans le sous-menu de `./bin/main`.
 
 **Persistance :** le choix du projet est de ne pas persister les données du registre. Les comptes et la blockchain ne sont pas sauvegardés sur disque. Ils sont réinitialisés au lancement du programme et à chaque fois que l'utilisateur choisit de nouveau le module Phase 5 depuis le menu principal après l'avoir quitté.
 
@@ -102,7 +102,7 @@ La cible `clean` supprime uniquement les objets compilés connus du Makefile et 
 make clean
 ```
 
-GMP doit être installé pour compiler le projet complet et ses suites de tests : plusieurs phases partagent des objets qui utilisent cette bibliothèque.
+GMP doit être installé pour compiler le projet complet et les tests : plusieurs phases partagent des objets qui utilisent cette bibliothèque.
 
 ---
 
@@ -168,6 +168,18 @@ Interprétation : il n'y a aucun échec jusqu'à 70000, puis le nombre d'échecs
 Cette explication est cohérente avec les mesures. Si p et q sont tirés au hasard sous une borne MAXPRIME, la proportion de paires dont le produit dépasse 2^32 est d'environ 1 % pour 70000, 6 % pour 80000, 21 % pour 100000 et 49 % pour 150000, ce qui correspond bien aux 0, 5, 22 et 48 échecs observés. Le zéro obtenu à 70000 n'est donc pas une garantie : avec seulement 100 essais, on peut ne pas voir un taux d'erreur d'environ 1 %.
 
 Conclusion : une borne de 65535 garantit que le module reste inférieur à 2^32 si les nombres premiers générés restent strictement inférieurs à cette borne. Au-delà, des échecs apparaissent (observés à partir de 80000). Les tests fonctionnels utilisent la borne conservatrice de 10000, largement dans la zone sûre, avec un module N d'environ 10^8 au plus. Cette limite est propre aux opérations classiques de la phase 1 ; les chemins utilisant GMP peuvent utiliser la constante globale `MAX_PRIME`.
+
+### Mise à jour : contrôles ajoutés à la génération RSA
+
+Les résultats et limites décrits ci-dessus sont conservés comme compte rendu historique. Depuis, trois contrôles ont été ajoutés dans le générateur partagé des clés :
+
+- **Respect de la borne :** quand la recherche d'un nombre premier par pas de 2 atteindrait la borne exclusive `max_prime`, ce parcours est abandonné et un nouveau candidat aléatoire est tiré. Le candidat retourné est donc toujours strictement inférieur à `max_prime`.
+- **Primalité exacte :** le générateur ne se fie plus uniquement au test probabiliste de Rabin à base 2. Chaque candidat n'est accepté qu'après vérification par division exacte jusqu'à sa racine carrée entière. La condition de boucle est écrite sans calculer `d * d`, ce qui évite un débordement dans cette vérification.
+- **Facteurs distincts :** `genKeysRabin` et `genKeysRabin_GMP` recommencent le tirage du second facteur s'il est égal au premier. Le test d'égalité est une condition de répétition explicite, et non une simple assertion qui pourrait être désactivée en compilation optimisée.
+
+Ces règles garantissent que les facteurs retenus par ces générateurs sont deux nombres premiers distincts, chacun strictement inférieur à la borne fournie. Le test de la phase 1 vérifie aussi les facteurs de dix paires générées et le chiffrement/déchiffrement de tous les octets pour chaque paire.
+
+Cette garantie porte sur la sélection des facteurs, pas sur toutes les tailles de clés ni sur tous les calculs RSA. En particulier, elle ne corrige pas le débordement dans `puissance_mod_n` relevé par `testMAXPRIME` lorsque la borne devient élevée : les échecs de ce test à partir de certaines valeurs restent un problème distinct. Les tests fonctionnels Phase 1 utilisent `MAX_PRIME_PHASE1 = 10000`, dans la plage sûre décrite plus haut.
 
 
 5. EXHAUSTIVITÉ DES TESTS (POINT 7)
@@ -263,7 +275,7 @@ make phase4
 
 Le programme `bin/phase4` teste les fonctions de calcul, de signature et de vérification.
 
-Les tests de l'intégration de phase 4 à l'interpréteur sont dans la suite `bin/phase3`. L'interpréteur interactif se lance depuis `bin/main`.
+Les tests de l'intégration de phase 4 à l'interpréteur s'exécutent avec `bin/phase3`. L'interpréteur interactif se lance depuis `bin/main`.
 
 ### Fonctionnalités et commandes
 
@@ -308,3 +320,48 @@ Derniers résultats obtenus :
 - **Tests de l'interpréteur : 82/82 réussis**, dont 10 contrôles ajoutés pour la phase 4.
 
 Le message d'erreur concernant le fichier absent est attendu : il correspond à un test de refus.
+
+
+## Phase 5 - Registre de certification
+
+### Compilation et accès
+
+Depuis la racine du dépôt, compiler l'application et les tests de la phase 5 avec :
+
+```sh
+make phase5
+```
+
+Le registre interactif est intégré à l'application principale : lancer `./bin/main`, puis choisir `2. Registre de certification phase 5`. En quittant le registre, l'utilisateur revient au menu principal. Le binaire `./bin/phase5` exécute les tests de cette phase ; il ne lance pas un second registre interactif.
+
+### Fonctionnalités
+
+Le code de la phase est regroupé dans `src/Phase5/phase5.c` et son API est déclarée dans `src/Phase5/phase5.h`. Le registre initialise cinq comptes utilisateur (`user1` à `user5`) et un compte `institution`. Chaque utilisateur reçoit 100 tokens et l'institution 1000 tokens. Les soldes et la blockchain sont en mémoire et ne sont pas persistés.
+
+La blockchain commence par un bloc genesis vide et non miné. Les demandes de déclaration et de révocation sont validées puis placées dans une file FIFO ; elles ne sont inscrites dans l'historique qu'après minage. Les événements acceptés sont `NCK` et `RCK` pour les clés de chiffrement, `NSK` et `RSK` pour les clés de signature. Une demande coûte 10 tokens, débités au moment où elle est acceptée. Un bloc contient au plus `MAXTX` transactions et son mineur reçoit une récompense de 2 tokens. Les demandes sont revalidées au traitement ; si la création ou le minage du bloc échoue, les transactions du lot sont conservées dans la file et la récompense n'est pas versée. Les frais déjà débités à la soumission ne sont pas remboursés.
+
+Chaque transaction est hachée et les transactions d'un bloc sont engagées dans une racine de Merkle. Le minage cherche un nonce satisfaisant la difficulté configurée ; la vérification d'intégrité contrôle les blocs, leurs liens, leurs hash, les racines de Merkle et les transactions.
+
+Le sous-menu de consultation du registre, accessible par `4`, regroupe les consultations supplémentaires demandées pour cette phase :
+
+- affichage de toute la blockchain ou d'un bloc par son numéro ;
+- recherche du propriétaire d'une clé déclarée et non révoquée ;
+- affichage des clés d'un utilisateur et de leur état ;
+- vérification de l'état de révocation d'une clé ;
+- consultation de la date de déclaration d'une clé.
+
+La consultation s'appuie sur les événements minés ; les demandes encore en attente ne sont pas présentées comme des événements inscrits dans la blockchain. Pour quitter le registre avec des demandes en attente, l'utilisateur peut les miner, les abandonner ou annuler la sortie et revenir au menu du registre.
+
+### Tests réalisés
+
+Les tests de `tests/testsPhase5.c` couvrent :
+
+- **Initialisation et file FIFO** : paramètres de la blockchain et du genesis, refus des entrées invalides, copie indépendante des transactions, ordre d'ajout et de retrait, libération des ressources.
+- **Hash et intégrité** : calcul des identifiants de transaction et des hash de bloc, détection de données modifiées ou incohérentes.
+- **Arbres de Merkle** : calcul des racines pour différents nombres de transactions et détection de racines qui ne correspondent pas au contenu.
+- **Minage et création de blocs** : minage conforme à la difficulté, ajout de blocs liés à la chaîne, traitement par lots et conservation des transactions en cas d'échec.
+- **Comptes et économie** : soldes initiaux, transferts, refus de débits invalides ou insuffisamment provisionnés, frais de demande et récompense de minage.
+- **Règles du registre** : acceptation ou refus des déclarations et révocations selon le type de clé, son propriétaire et son état précédent, y compris les événements successifs en attente.
+- **Consultation et boucle interactive** : affichage de la blockchain et d'un bloc, recherche de propriétaire, état de révocation, date de déclaration, clés par utilisateur, choix invalides, parcours des menus et sortie avec des transactions en attente.
+
+Dernier résultat obtenu : **BILAN PHASE 5 : OK (138/138 tests réussis)**. Les messages d'erreur affichés pendant certains tests sont attendus : ils vérifient que l'intégrité rejette des données altérées ou que les entrées invalides sont refusées.
