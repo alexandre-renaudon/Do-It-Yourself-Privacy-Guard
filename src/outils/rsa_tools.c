@@ -5,6 +5,7 @@
 
 #include "rsa_common_header.h"
 #include "../Phase1/phase1.h"
+#include <inttypes.h>
 #include "../Phase2/phase2.h"
 
 void erreur(char* msg){
@@ -235,12 +236,30 @@ fprintf(logfp,">>>Max=%lu\n",max_prime);
 void inputKey(uint64_t E,uint64_t N,rsaKey_t *key){
   /// \brief pour debug : permet de saisir une clef
   /// \note ça peut servir... ou pas.
+  uint64_t nouvelExposant;
+  uint64_t nouveauModule;
+
+  if (key == NULL) {
+    fprintf(stderr, "Cle invalide : pointeur nul.\n");
+    return;
+  }
+
   printf("Entrez l'exposant : ");
-  scanf("%lu",&E);
+  if (scanf("%" SCNu64, &nouvelExposant) != 1) {
+    fprintf(stderr, "Exposant invalide; cle inchangee.\n");
+    return;
+  }
+
   printf("\nEntrez le modulo : ");
-  scanf("%lu",&N);
-  key->E = E;
-  key->N = N;
+  if (scanf("%" SCNu64, &nouveauModule) != 1) {
+    fprintf(stderr, "Modulo invalide; cle inchangee.\n");
+    return;
+  }
+
+  (void)E;
+  (void)N;
+  key->E = nouvelExposant;
+  key->N = nouveauModule;
 }
 
 void verifRabin(uint64_t max,int iterations){

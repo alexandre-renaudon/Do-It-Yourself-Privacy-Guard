@@ -17,6 +17,7 @@
 #include "rsa_common_header.h"
 #include "../Phase1/phase1.h"
 #include "../Phase2/phase2.h"
+#include <inttypes.h>
 /// \brief
 int64_t bezout(uint64_t a,uint64_t b,int64_t *u,int64_t *v){
 /// \pre a, b entier naturels
@@ -47,7 +48,7 @@ int64_t bezoutRSA(uint64_t a,uint64_t b,int64_t *u,int64_t *v){
   /// \brief le premier qui est supérieur à 2
   /// returns u
   int64_t r = bezout(a,b,u,v);
-  fprintf(logfp,"bezoutRSA : r = %llu U = %llu V = %llu\n",r,*u,*v);
+  fprintf(logfp,"bezoutRSA : r = %" PRId64 " U = %" PRId64 " V = %" PRId64 "\n",r,*u,*v);
   while (*u<=2){
     *u = *u+b;
   }
